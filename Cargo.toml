@@ -1,0 +1,9 @@
+[package]
+name = "geojson_fast"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.149"
+tiny-vec = { version = "0.10.0", features = ["serde"] }
