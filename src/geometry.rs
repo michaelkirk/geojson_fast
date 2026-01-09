@@ -2,41 +2,41 @@ use serde::{Deserialize, Serialize};
 use tiny_vec::TinyVec;
 
 #[derive(Debug, Clone, PartialEq, PartialOrd, Serialize, Deserialize)]
-pub struct Position(TinyVec<f64, 2>);
+pub struct Coordinate(TinyVec<f64, 2>);
 
 #[derive(Debug, Clone, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum Geometry {
     Point {
-        coordinates: Position,
+        coordinates: Coordinate,
     },
     LineString {
-        coordinates: Vec<Position>,
+        coordinates: Vec<Coordinate>,
     },
     Polygon {
-        coordinates: Vec<Vec<Position>>,
+        coordinates: Vec<Vec<Coordinate>>,
     },
     MultiPoint {
-        coordinates: Vec<Position>,
+        coordinates: Vec<Coordinate>,
     },
     MultiLineString {
-        coordinates: Vec<Vec<Position>>,
+        coordinates: Vec<Vec<Coordinate>>,
     },
     MultiPolygon {
-        coordinates: Vec<Vec<Vec<Position>>>,
+        coordinates: Vec<Vec<Vec<Coordinate>>>,
     },
     GeometryCollection {
         geometries: Vec<Geometry>,
     },
 }
 
-impl From<[f64; 2]> for Position {
+impl From<[f64; 2]> for Coordinate {
     fn from(value: [f64; 2]) -> Self {
         Self(TinyVec::from_array(value))
     }
 }
 
-impl Position {
+impl Coordinate {
     pub fn as_slice(&self) -> &[f64] {
         &self.0
     }
@@ -48,13 +48,13 @@ mod tests {
 
     #[test]
     fn position() {
-        let position = Position::from([1.0, 2.0]);
+        let position = Coordinate::from([1.0, 2.0]);
         assert_eq!(position.as_slice(), &[1.0, 2.0]);
     }
 
     #[test]
     fn test_position_serialization() {
-        let pos = Position::from([125.6, 10.1]);
+        let pos = Coordinate::from([125.6, 10.1]);
         let json = serde_json::to_string(&pos).unwrap();
         assert_eq!(json, "[125.6,10.1]");
     }
@@ -62,14 +62,14 @@ mod tests {
     #[test]
     fn test_position_deserialization() {
         let json = "[125.6,10.1]";
-        let pos: Position = serde_json::from_str(json).unwrap();
+        let pos: Coordinate = serde_json::from_str(json).unwrap();
         assert_eq!(pos.as_slice(), &[125.6, 10.1]);
     }
 
     #[test]
     fn test_serialize_geojson_point() {
         let geometry = Geometry::Point {
-            coordinates: Position::from([125.6, 10.1]),
+            coordinates: Coordinate::from([125.6, 10.1]),
         };
 
         let json = serde_json::to_value(&geometry).unwrap();
@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn test_serialize_geojson_linestring() {
         let geometry = Geometry::LineString {
-            coordinates: vec![Position::from([100.0, 0.0]), Position::from([101.0, 1.0])],
+            coordinates: vec![Coordinate::from([100.0, 0.0]), Coordinate::from([101.0, 1.0])],
         };
 
         let json = serde_json::to_value(&geometry).unwrap();
@@ -142,11 +142,11 @@ mod tests {
     fn test_serialize_geojson_polygon() {
         let geometry = Geometry::Polygon {
             coordinates: vec![vec![
-                Position::from([100.0, 0.0]),
-                Position::from([101.0, 0.0]),
-                Position::from([101.0, 1.0]),
-                Position::from([100.0, 1.0]),
-                Position::from([100.0, 0.0]),
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
+                Coordinate::from([100.0, 1.0]),
+                Coordinate::from([100.0, 0.0]),
             ]],
         };
 
@@ -185,9 +185,9 @@ mod tests {
     fn test_serialize_geojson_multipoint() {
         let geometry = Geometry::MultiPoint {
             coordinates: vec![
-                Position::from([100.0, 0.0]),
-                Position::from([101.0, 1.0]),
-                Position::from([102.0, 2.0]),
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
+                Coordinate::from([102.0, 2.0]),
             ],
         };
 
@@ -233,8 +233,8 @@ mod tests {
     fn test_serialize_geojson_multilinestring() {
         let geometry = Geometry::MultiLineString {
             coordinates: vec![
-                vec![Position::from([100.0, 0.0]), Position::from([101.0, 1.0])],
-                vec![Position::from([102.0, 2.0]), Position::from([103.0, 3.0])],
+                vec![Coordinate::from([100.0, 0.0]), Coordinate::from([101.0, 1.0])],
+                vec![Coordinate::from([102.0, 2.0]), Coordinate::from([103.0, 3.0])],
             ],
         };
 
@@ -285,18 +285,18 @@ mod tests {
         let geometry = Geometry::MultiPolygon {
             coordinates: vec![
                 vec![vec![
-                    Position::from([102.0, 2.0]),
-                    Position::from([103.0, 2.0]),
-                    Position::from([103.0, 3.0]),
-                    Position::from([102.0, 3.0]),
-                    Position::from([102.0, 2.0]),
+                    Coordinate::from([102.0, 2.0]),
+                    Coordinate::from([103.0, 2.0]),
+                    Coordinate::from([103.0, 3.0]),
+                    Coordinate::from([102.0, 3.0]),
+                    Coordinate::from([102.0, 2.0]),
                 ]],
                 vec![vec![
-                    Position::from([100.0, 0.0]),
-                    Position::from([101.0, 0.0]),
-                    Position::from([101.0, 1.0]),
-                    Position::from([100.0, 1.0]),
-                    Position::from([100.0, 0.0]),
+                    Coordinate::from([100.0, 0.0]),
+                    Coordinate::from([101.0, 0.0]),
+                    Coordinate::from([101.0, 1.0]),
+                    Coordinate::from([100.0, 1.0]),
+                    Coordinate::from([100.0, 0.0]),
                 ]],
             ],
         };
@@ -345,10 +345,10 @@ mod tests {
         let geometry = Geometry::GeometryCollection {
             geometries: vec![
                 Geometry::Point {
-                    coordinates: Position::from([100.0, 0.0]),
+                    coordinates: Coordinate::from([100.0, 0.0]),
                 },
                 Geometry::LineString {
-                    coordinates: vec![Position::from([101.0, 0.0]), Position::from([102.0, 1.0])],
+                    coordinates: vec![Coordinate::from([101.0, 0.0]), Coordinate::from([102.0, 1.0])],
                 },
             ],
         };

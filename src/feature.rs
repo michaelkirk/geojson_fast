@@ -30,13 +30,13 @@ pub struct FeatureCollection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Position;
+    use crate::Coordinate;
 
     #[test]
     fn test_serialize_geojson_feature() {
         let feature = Feature {
             geometry: Some(Geometry::Point {
-                coordinates: Position::from([125.6, 10.1]),
+                coordinates: Coordinate::from([125.6, 10.1]),
             }),
             properties: Some(
                 serde_json::json!({
@@ -143,7 +143,7 @@ mod tests {
     fn test_serialize_geojson_feature_with_id() {
         let feature = Feature {
             geometry: Some(Geometry::Point {
-                coordinates: Position::from([125.6, 10.1]),
+                coordinates: Coordinate::from([125.6, 10.1]),
             }),
             properties: Some(
                 serde_json::json!({
@@ -201,7 +201,7 @@ mod tests {
     fn test_serialize_geojson_feature_with_numeric_id() {
         let feature = Feature {
             geometry: Some(Geometry::Point {
-                coordinates: Position::from([125.6, 10.1]),
+                coordinates: Coordinate::from([125.6, 10.1]),
             }),
             properties: None,
             id: Some(FeatureId::Number(42.0)),
@@ -247,7 +247,7 @@ mod tests {
             features: vec![
                 Feature {
                     geometry: Some(Geometry::Point {
-                        coordinates: Position::from([102.0, 0.5]),
+                        coordinates: Coordinate::from([102.0, 0.5]),
                     }),
                     properties: Some(
                         serde_json::json!({
@@ -262,10 +262,10 @@ mod tests {
                 Feature {
                     geometry: Some(Geometry::LineString {
                         coordinates: vec![
-                            Position::from([102.0, 0.0]),
-                            Position::from([103.0, 1.0]),
-                            Position::from([104.0, 0.0]),
-                            Position::from([105.0, 1.0]),
+                            Coordinate::from([102.0, 0.0]),
+                            Coordinate::from([103.0, 1.0]),
+                            Coordinate::from([104.0, 0.0]),
+                            Coordinate::from([105.0, 1.0]),
                         ],
                     }),
                     properties: Some(

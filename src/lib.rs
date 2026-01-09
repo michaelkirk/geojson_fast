@@ -4,7 +4,7 @@ mod geometry;
 use serde::{Deserialize, Serialize};
 // Re-export public types
 pub use feature::{Feature, FeatureCollection, FeatureId, Map};
-pub use geometry::{Geometry, Position};
+pub use geometry::{Geometry, Coordinate};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BBox(pub f64, pub f64, pub f64, pub f64);
@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn test_serialize_geojson_point_with_bbox() {
         let geometry = Geometry::Point {
-            coordinates: Position::from([125.6, 10.1]),
+            coordinates: Coordinate::from([125.6, 10.1]),
         };
 
         let json = serde_json::to_value(&geometry).unwrap();
