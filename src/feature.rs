@@ -16,8 +16,7 @@ pub struct Feature {
     pub geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub properties: Option<Map>,
-
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -25,8 +24,7 @@ pub struct Feature {
 #[serde(tag = "type")]
 pub struct FeatureCollection {
     pub features: Vec<Feature>,
-
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 

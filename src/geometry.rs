@@ -61,7 +61,7 @@ impl Coordinate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     coordinates: Coordinate,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -88,7 +88,7 @@ impl Point {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LineString {
     coordinates: Vec<Coordinate>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -102,7 +102,7 @@ impl Index<usize> for LineString {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Polygon {
     coordinates: Vec<Vec<Coordinate>>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -116,7 +116,7 @@ impl Index<usize> for Polygon {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultiPoint {
     coordinates: Vec<Coordinate>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -130,7 +130,7 @@ impl Index<usize> for MultiPoint {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultiLineString {
     coordinates: Vec<Vec<Coordinate>>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -144,7 +144,7 @@ impl Index<usize> for MultiLineString {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultiPolygon {
     coordinates: Vec<Vec<Vec<Coordinate>>>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
@@ -158,7 +158,7 @@ impl Index<usize> for MultiPolygon {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GeometryCollection {
     geometries: Vec<Geometry>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
     foreign_members: Option<Map>,
 }
 
