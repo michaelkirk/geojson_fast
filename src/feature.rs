@@ -11,11 +11,11 @@ pub enum FeatureId {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub struct Feature {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<FeatureId>,
     pub geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub properties: Option<Map>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub id: Option<FeatureId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
