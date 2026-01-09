@@ -1,33 +1,48 @@
 use serde::{Deserialize, Serialize};
 use tiny_vec::TinyVec;
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Coordinate(TinyVec<f64, 2>);
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    coordinates: Coordinate,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineString {
+    coordinates: Vec<Coordinate>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Polygon {
+    coordinates: Vec<Vec<Coordinate>>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiPoint {
+    coordinates: Vec<Coordinate>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiLineString {
+    coordinates: Vec<Vec<Coordinate>>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiPolygon {
+    coordinates: Vec<Vec<Vec<Coordinate>>>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GeometryCollection {
+    geometries: Vec<Geometry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum Geometry {
-    Point {
-        coordinates: Coordinate,
-    },
-    LineString {
-        coordinates: Vec<Coordinate>,
-    },
-    Polygon {
-        coordinates: Vec<Vec<Coordinate>>,
-    },
-    MultiPoint {
-        coordinates: Vec<Coordinate>,
-    },
-    MultiLineString {
-        coordinates: Vec<Vec<Coordinate>>,
-    },
-    MultiPolygon {
-        coordinates: Vec<Vec<Vec<Coordinate>>>,
-    },
-    GeometryCollection {
-        geometries: Vec<Geometry>,
-    },
+    Point(Point),
+    LineString(LineString),
+    Polygon(Polygon),
+    MultiPoint(MultiPoint),
+    MultiLineString(MultiLineString),
+    MultiPolygon(MultiPolygon),
+    GeometryCollection(GeometryCollection),
 }
 
 impl From<[f64; 2]> for Coordinate {
@@ -39,6 +54,76 @@ impl From<[f64; 2]> for Coordinate {
 impl Coordinate {
     pub fn as_slice(&self) -> &[f64] {
         &self.0
+    }
+}
+
+impl Point {
+    pub fn new(coordinates: Coordinate) -> Self {
+        Self { coordinates }
+    }
+
+    pub fn coordinates(&self) -> &Coordinate {
+        &self.coordinates
+    }
+}
+
+impl LineString {
+    pub fn new(coordinates: Vec<Coordinate>) -> Self {
+        Self { coordinates }
+    }
+
+    pub fn coordinates(&self) -> &[Coordinate] {
+        &self.coordinates
+    }
+}
+
+impl Polygon {
+    pub fn new(coordinates: Vec<Vec<Coordinate>>) -> Self {
+        Self { coordinates }
+    }
+
+    pub fn coordinates(&self) -> &[Vec<Coordinate>] {
+        &self.coordinates
+    }
+}
+
+impl MultiPoint {
+    pub fn new(coordinates: Vec<Coordinate>) -> Self {
+        Self { coordinates }
+    }
+
+    pub fn coordinates(&self) -> &[Coordinate] {
+        &self.coordinates
+    }
+}
+
+impl MultiLineString {
+    pub fn new(coordinates: Vec<Vec<Coordinate>>) -> Self {
+        Self { coordinates }
+    }
+
+    pub fn coordinates(&self) -> &[Vec<Coordinate>] {
+        &self.coordinates
+    }
+}
+
+impl MultiPolygon {
+    pub fn new(coordinates: Vec<Vec<Vec<Coordinate>>>) -> Self {
+        Self { coordinates }
+    }
+
+    pub fn coordinates(&self) -> &[Vec<Vec<Coordinate>>] {
+        &self.coordinates
+    }
+}
+
+impl GeometryCollection {
+    pub fn new(geometries: Vec<Geometry>) -> Self {
+        Self { geometries }
+    }
+
+    pub fn geometries(&self) -> &[Geometry] {
+        &self.geometries
     }
 }
 
@@ -68,9 +153,7 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_point() {
-        let geometry = Geometry::Point {
-            coordinates: Coordinate::from([125.6, 10.1]),
-        };
+        let geometry = Geometry::Point(Point::new(Coordinate::from([125.6, 10.1])));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -92,17 +175,18 @@ mod tests {
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
 
-        let Geometry::Point { coordinates: pos } = geometry else {
+        let Geometry::Point(point) = geometry else {
             panic!("Expected Coordinates::Point, got {:?}", geometry);
         };
-        assert_eq!(pos.as_slice(), &[125.6, 10.1]);
+        assert_eq!(point.coordinates().as_slice(), &[125.6, 10.1]);
     }
 
     #[test]
     fn test_serialize_geojson_linestring() {
-        let geometry = Geometry::LineString {
-            coordinates: vec![Coordinate::from([100.0, 0.0]), Coordinate::from([101.0, 1.0])],
-        };
+        let geometry = Geometry::LineString(LineString::new(vec![
+            Coordinate::from([100.0, 0.0]),
+            Coordinate::from([101.0, 1.0]),
+        ]));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -129,26 +213,24 @@ mod tests {
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
 
-        let Geometry::LineString { coordinates } = geometry else {
+        let Geometry::LineString(line_string) = geometry else {
             panic!("Expected Coordinates::LineString, got {:?}", geometry);
         };
 
-        assert_eq!(coordinates.len(), 2);
-        assert_eq!(coordinates[0].as_slice(), &[100.0, 0.0]);
-        assert_eq!(coordinates[1].as_slice(), &[101.0, 1.0]);
+        assert_eq!(line_string.coordinates().len(), 2);
+        assert_eq!(line_string.coordinates()[0].as_slice(), &[100.0, 0.0]);
+        assert_eq!(line_string.coordinates()[1].as_slice(), &[101.0, 1.0]);
     }
 
     #[test]
     fn test_serialize_geojson_polygon() {
-        let geometry = Geometry::Polygon {
-            coordinates: vec![vec![
-                Coordinate::from([100.0, 0.0]),
-                Coordinate::from([101.0, 0.0]),
-                Coordinate::from([101.0, 1.0]),
-                Coordinate::from([100.0, 1.0]),
-                Coordinate::from([100.0, 0.0]),
-            ]],
-        };
+        let geometry = Geometry::Polygon(Polygon::new(vec![vec![
+            Coordinate::from([100.0, 0.0]),
+            Coordinate::from([101.0, 0.0]),
+            Coordinate::from([101.0, 1.0]),
+            Coordinate::from([100.0, 1.0]),
+            Coordinate::from([100.0, 0.0]),
+        ]]));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -173,23 +255,21 @@ mod tests {
             "#;
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
-        let Geometry::Polygon { coordinates } = geometry else {
+        let Geometry::Polygon(polygon) = geometry else {
             panic!("Expected Coordinates::Polygon, got {:?}", geometry);
         };
-        assert_eq!(coordinates.len(), 1);
-        assert_eq!(coordinates[0].len(), 5);
-        assert_eq!(coordinates[0][0].as_slice(), &[100.0, 0.0]);
+        assert_eq!(polygon.coordinates().len(), 1);
+        assert_eq!(polygon.coordinates()[0].len(), 5);
+        assert_eq!(polygon.coordinates()[0][0].as_slice(), &[100.0, 0.0]);
     }
 
     #[test]
     fn test_serialize_geojson_multipoint() {
-        let geometry = Geometry::MultiPoint {
-            coordinates: vec![
-                Coordinate::from([100.0, 0.0]),
-                Coordinate::from([101.0, 1.0]),
-                Coordinate::from([102.0, 2.0]),
-            ],
-        };
+        let geometry = Geometry::MultiPoint(MultiPoint::new(vec![
+            Coordinate::from([100.0, 0.0]),
+            Coordinate::from([101.0, 1.0]),
+            Coordinate::from([102.0, 2.0]),
+        ]));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -219,24 +299,28 @@ mod tests {
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
 
-        let Geometry::MultiPoint { coordinates } = geometry else {
+        let Geometry::MultiPoint(multi_point) = geometry else {
             panic!("Expected GeometryValue::MultiPoint, got {:?}", geometry);
         };
 
-        assert_eq!(coordinates.len(), 3);
-        assert_eq!(coordinates[0].as_slice(), &[100.0, 0.0]);
-        assert_eq!(coordinates[1].as_slice(), &[101.0, 1.0]);
-        assert_eq!(coordinates[2].as_slice(), &[102.0, 2.0]);
+        assert_eq!(multi_point.coordinates().len(), 3);
+        assert_eq!(multi_point.coordinates()[0].as_slice(), &[100.0, 0.0]);
+        assert_eq!(multi_point.coordinates()[1].as_slice(), &[101.0, 1.0]);
+        assert_eq!(multi_point.coordinates()[2].as_slice(), &[102.0, 2.0]);
     }
 
     #[test]
     fn test_serialize_geojson_multilinestring() {
-        let geometry = Geometry::MultiLineString {
-            coordinates: vec![
-                vec![Coordinate::from([100.0, 0.0]), Coordinate::from([101.0, 1.0])],
-                vec![Coordinate::from([102.0, 2.0]), Coordinate::from([103.0, 3.0])],
+        let geometry = Geometry::MultiLineString(MultiLineString::new(vec![
+            vec![
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
             ],
-        };
+            vec![
+                Coordinate::from([102.0, 2.0]),
+                Coordinate::from([103.0, 3.0]),
+            ],
+        ]));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -264,42 +348,52 @@ mod tests {
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
 
-        let Geometry::MultiLineString { coordinates } = geometry else {
+        let Geometry::MultiLineString(multi_line_string) = geometry else {
             panic!(
                 "Expected GeometryValue::MultiLineString, got {:?}",
                 geometry
             );
         };
 
-        assert_eq!(coordinates.len(), 2);
-        assert_eq!(coordinates[0].len(), 2);
-        assert_eq!(coordinates[0][0].as_slice(), &[100.0, 0.0]);
-        assert_eq!(coordinates[0][1].as_slice(), &[101.0, 1.0]);
-        assert_eq!(coordinates[1].len(), 2);
-        assert_eq!(coordinates[1][0].as_slice(), &[102.0, 2.0]);
-        assert_eq!(coordinates[1][1].as_slice(), &[103.0, 3.0]);
+        assert_eq!(multi_line_string.coordinates().len(), 2);
+        assert_eq!(multi_line_string.coordinates()[0].len(), 2);
+        assert_eq!(
+            multi_line_string.coordinates()[0][0].as_slice(),
+            &[100.0, 0.0]
+        );
+        assert_eq!(
+            multi_line_string.coordinates()[0][1].as_slice(),
+            &[101.0, 1.0]
+        );
+        assert_eq!(multi_line_string.coordinates()[1].len(), 2);
+        assert_eq!(
+            multi_line_string.coordinates()[1][0].as_slice(),
+            &[102.0, 2.0]
+        );
+        assert_eq!(
+            multi_line_string.coordinates()[1][1].as_slice(),
+            &[103.0, 3.0]
+        );
     }
 
     #[test]
     fn test_serialize_geojson_multipolygon() {
-        let geometry = Geometry::MultiPolygon {
-            coordinates: vec![
-                vec![vec![
-                    Coordinate::from([102.0, 2.0]),
-                    Coordinate::from([103.0, 2.0]),
-                    Coordinate::from([103.0, 3.0]),
-                    Coordinate::from([102.0, 3.0]),
-                    Coordinate::from([102.0, 2.0]),
-                ]],
-                vec![vec![
-                    Coordinate::from([100.0, 0.0]),
-                    Coordinate::from([101.0, 0.0]),
-                    Coordinate::from([101.0, 1.0]),
-                    Coordinate::from([100.0, 1.0]),
-                    Coordinate::from([100.0, 0.0]),
-                ]],
-            ],
-        };
+        let geometry = Geometry::MultiPolygon(MultiPolygon::new(vec![
+            vec![vec![
+                Coordinate::from([102.0, 2.0]),
+                Coordinate::from([103.0, 2.0]),
+                Coordinate::from([103.0, 3.0]),
+                Coordinate::from([102.0, 3.0]),
+                Coordinate::from([102.0, 2.0]),
+            ]],
+            vec![vec![
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
+                Coordinate::from([100.0, 1.0]),
+                Coordinate::from([100.0, 0.0]),
+            ]],
+        ]));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -327,31 +421,34 @@ mod tests {
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
 
-        let Geometry::MultiPolygon { coordinates } = geometry else {
+        let Geometry::MultiPolygon(multi_polygon) = geometry else {
             panic!("Expected GeometryValue::MultiPolygon, got {:?}", geometry);
         };
 
-        assert_eq!(coordinates.len(), 2);
-        assert_eq!(coordinates[0].len(), 1);
-        assert_eq!(coordinates[0][0].len(), 5);
-        assert_eq!(coordinates[0][0][0].as_slice(), &[102.0, 2.0]);
-        assert_eq!(coordinates[1].len(), 1);
-        assert_eq!(coordinates[1][0].len(), 5);
-        assert_eq!(coordinates[1][0][0].as_slice(), &[100.0, 0.0]);
+        assert_eq!(multi_polygon.coordinates().len(), 2);
+        assert_eq!(multi_polygon.coordinates()[0].len(), 1);
+        assert_eq!(multi_polygon.coordinates()[0][0].len(), 5);
+        assert_eq!(
+            multi_polygon.coordinates()[0][0][0].as_slice(),
+            &[102.0, 2.0]
+        );
+        assert_eq!(multi_polygon.coordinates()[1].len(), 1);
+        assert_eq!(multi_polygon.coordinates()[1][0].len(), 5);
+        assert_eq!(
+            multi_polygon.coordinates()[1][0][0].as_slice(),
+            &[100.0, 0.0]
+        );
     }
 
     #[test]
     fn test_serialize_geojson_geometrycollection() {
-        let geometry = Geometry::GeometryCollection {
-            geometries: vec![
-                Geometry::Point {
-                    coordinates: Coordinate::from([100.0, 0.0]),
-                },
-                Geometry::LineString {
-                    coordinates: vec![Coordinate::from([101.0, 0.0]), Coordinate::from([102.0, 1.0])],
-                },
-            ],
-        };
+        let geometry = Geometry::GeometryCollection(GeometryCollection::new(vec![
+            Geometry::Point(Point::new(Coordinate::from([100.0, 0.0]))),
+            Geometry::LineString(LineString::new(vec![
+                Coordinate::from([101.0, 0.0]),
+                Coordinate::from([102.0, 1.0]),
+            ])),
+        ]));
 
         let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
@@ -391,25 +488,25 @@ mod tests {
 
         let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
 
-        let Geometry::GeometryCollection { geometries } = geometry else {
+        let Geometry::GeometryCollection(geom_collection) = geometry else {
             panic!(
                 "Expected GeometryValue::GeometryCollection, got {:?}",
                 geometry
             );
         };
 
-        assert_eq!(geometries.len(), 2);
+        assert_eq!(geom_collection.geometries().len(), 2);
 
-        let Geometry::Point { coordinates } = &geometries[0] else {
+        let Geometry::Point(point) = &geom_collection.geometries()[0] else {
             panic!("Expected first geometry to be Point");
         };
-        assert_eq!(coordinates.as_slice(), &[100.0, 0.0]);
+        assert_eq!(point.coordinates().as_slice(), &[100.0, 0.0]);
 
-        let Geometry::LineString { coordinates } = &geometries[1] else {
+        let Geometry::LineString(line_string) = &geom_collection.geometries()[1] else {
             panic!("Expected second geometry to be LineString");
         };
-        assert_eq!(coordinates.len(), 2);
-        assert_eq!(coordinates[0].as_slice(), &[101.0, 0.0]);
-        assert_eq!(coordinates[1].as_slice(), &[102.0, 1.0]);
+        assert_eq!(line_string.coordinates().len(), 2);
+        assert_eq!(line_string.coordinates()[0].as_slice(), &[101.0, 0.0]);
+        assert_eq!(line_string.coordinates()[1].as_slice(), &[102.0, 1.0]);
     }
 }
