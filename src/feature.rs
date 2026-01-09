@@ -78,9 +78,8 @@ mod tests {
         let Geometry::Point(point) = geometry else {
             panic!("Expected Point geometry");
         };
-        assert_eq!(point.coordinates().as_slice(), &[125.6, 10.1]);
+        assert_eq!(point.coordinates(), [125.6, 10.1]);
 
-        assert!(feature.properties.is_some());
         let properties = feature.properties.unwrap();
         assert_eq!(properties["name"], "Dinagat Islands");
         assert!(feature.id.is_none());
@@ -351,7 +350,7 @@ mod tests {
         let Geometry::Point(point) = &feature1.geometry.as_ref().unwrap() else {
             panic!("Expected Point geometry in first feature");
         };
-        assert_eq!(point.coordinates().as_slice(), &[102.0, 0.5]);
+        assert_eq!(point.coordinates(), [102.0, 0.5]);
         assert!(feature1.properties.is_some());
         assert_eq!(feature1.properties.as_ref().unwrap()["prop0"], "value0");
 
@@ -362,8 +361,8 @@ mod tests {
             panic!("Expected LineString geometry in second feature");
         };
         assert_eq!(line_string.coordinates().len(), 4);
-        assert_eq!(line_string.coordinates()[0].as_slice(), &[102.0, 0.0]);
-        assert_eq!(line_string.coordinates()[3].as_slice(), &[105.0, 1.0]);
+        assert_eq!(line_string[0], [102.0, 0.0]);
+        assert_eq!(line_string[3], [105.0, 1.0]);
     }
 
     #[test]

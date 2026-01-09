@@ -1,37 +1,6 @@
 use serde::{Deserialize, Serialize};
+use std::ops::Index;
 use tiny_vec::TinyVec;
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Coordinate(TinyVec<f64, 2>);
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Point {
-    coordinates: Coordinate,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct LineString {
-    coordinates: Vec<Coordinate>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Polygon {
-    coordinates: Vec<Vec<Coordinate>>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct MultiPoint {
-    coordinates: Vec<Coordinate>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct MultiLineString {
-    coordinates: Vec<Vec<Coordinate>>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct MultiPolygon {
-    coordinates: Vec<Vec<Vec<Coordinate>>>,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct GeometryCollection {
-    geometries: Vec<Geometry>,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -45,15 +14,55 @@ pub enum Geometry {
     GeometryCollection(GeometryCollection),
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Coordinate(TinyVec<f64, 2>);
+
+impl Index<usize> for Coordinate {
+    type Output = f64;
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.0[index]
+    }
+}
+
 impl From<[f64; 2]> for Coordinate {
     fn from(value: [f64; 2]) -> Self {
         Self(TinyVec::from_array(value))
     }
 }
 
+impl PartialEq<&[f64]> for Coordinate {
+    fn eq(&self, other: &&[f64]) -> bool {
+        self.0 == other
+    }
+}
+
+impl<const N: usize> PartialEq<[f64; N]> for Coordinate {
+    fn eq(&self, other: &[f64; N]) -> bool {
+        self.0 == other
+    }
+}
+
+impl<const N: usize> PartialEq<[f64; N]> for &Coordinate {
+    fn eq(&self, other: &[f64; N]) -> bool {
+        self.0 == other
+    }
+}
+
 impl Coordinate {
     pub fn as_slice(&self) -> &[f64] {
         &self.0
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    coordinates: Coordinate,
+}
+
+impl Index<usize> for Point {
+    type Output = f64;
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.coordinates[index]
     }
 }
 
@@ -64,6 +73,78 @@ impl Point {
 
     pub fn coordinates(&self) -> &Coordinate {
         &self.coordinates
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineString {
+    coordinates: Vec<Coordinate>,
+}
+
+impl Index<usize> for LineString {
+    type Output = Coordinate;
+    fn index(&self, index: usize) -> &Self::Output {
+        self.coordinates.index(index)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Polygon {
+    coordinates: Vec<Vec<Coordinate>>,
+}
+
+impl Index<usize> for Polygon {
+    type Output = Vec<Coordinate>;
+    fn index(&self, index: usize) -> &Self::Output {
+        self.coordinates.index(index)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiPoint {
+    coordinates: Vec<Coordinate>,
+}
+
+impl Index<usize> for MultiPoint {
+    type Output = Coordinate;
+    fn index(&self, index: usize) -> &Self::Output {
+        self.coordinates.index(index)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiLineString {
+    coordinates: Vec<Vec<Coordinate>>,
+}
+
+impl Index<usize> for MultiLineString {
+    type Output = Vec<Coordinate>;
+    fn index(&self, index: usize) -> &Self::Output {
+        self.coordinates.index(index)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MultiPolygon {
+    coordinates: Vec<Vec<Vec<Coordinate>>>,
+}
+
+impl Index<usize> for MultiPolygon {
+    type Output = Vec<Vec<Coordinate>>;
+    fn index(&self, index: usize) -> &Self::Output {
+        self.coordinates.index(index)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GeometryCollection {
+    geometries: Vec<Geometry>,
+}
+
+impl Index<usize> for GeometryCollection {
+    type Output = Geometry;
+    fn index(&self, index: usize) -> &Self::Output {
+        self.geometries.index(index)
     }
 }
 
@@ -232,7 +313,7 @@ mod tests {
         let Geometry::Point(point) = geometry else {
             panic!("Expected Coordinates::Point, got {:?}", geometry);
         };
-        assert_eq!(point.coordinates().as_slice(), &[125.6, 10.1]);
+        assert_eq!(point.coordinates(), [125.6, 10.1]);
     }
 
     #[test]
@@ -269,8 +350,8 @@ mod tests {
         };
 
         assert_eq!(line_string.coordinates().len(), 2);
-        assert_eq!(line_string.coordinates()[0].as_slice(), &[100.0, 0.0]);
-        assert_eq!(line_string.coordinates()[1].as_slice(), &[101.0, 1.0]);
+        assert_eq!(line_string[0], [100.0, 0.0]);
+        assert_eq!(line_string[1], [101.0, 1.0]);
     }
 
     #[test]
@@ -310,8 +391,8 @@ mod tests {
             panic!("Expected Coordinates::Polygon, got {:?}", geometry);
         };
         assert_eq!(polygon.coordinates().len(), 1);
-        assert_eq!(polygon.coordinates()[0].len(), 5);
-        assert_eq!(polygon.coordinates()[0][0].as_slice(), &[100.0, 0.0]);
+        assert_eq!(polygon[0].len(), 5);
+        assert_eq!(polygon[0][0], [100.0, 0.0]);
     }
 
     #[test]
@@ -351,9 +432,9 @@ mod tests {
         };
 
         assert_eq!(multi_point.coordinates().len(), 3);
-        assert_eq!(multi_point.coordinates()[0].as_slice(), &[100.0, 0.0]);
-        assert_eq!(multi_point.coordinates()[1].as_slice(), &[101.0, 1.0]);
-        assert_eq!(multi_point.coordinates()[2].as_slice(), &[102.0, 2.0]);
+        assert_eq!(multi_point[0], [100.0, 0.0]);
+        assert_eq!(multi_point[1], [101.0, 1.0]);
+        assert_eq!(multi_point[2], [102.0, 2.0]);
     }
 
     #[test]
@@ -397,24 +478,12 @@ mod tests {
         };
 
         assert_eq!(multi_line_string.coordinates().len(), 2);
-        assert_eq!(multi_line_string.coordinates()[0].len(), 2);
-        assert_eq!(
-            multi_line_string.coordinates()[0][0].as_slice(),
-            &[100.0, 0.0]
-        );
-        assert_eq!(
-            multi_line_string.coordinates()[0][1].as_slice(),
-            &[101.0, 1.0]
-        );
-        assert_eq!(multi_line_string.coordinates()[1].len(), 2);
-        assert_eq!(
-            multi_line_string.coordinates()[1][0].as_slice(),
-            &[102.0, 2.0]
-        );
-        assert_eq!(
-            multi_line_string.coordinates()[1][1].as_slice(),
-            &[103.0, 3.0]
-        );
+        assert_eq!(multi_line_string[0].len(), 2);
+        assert_eq!(multi_line_string[0][0], [100.0, 0.0]);
+        assert_eq!(multi_line_string[0][1], [101.0, 1.0]);
+        assert_eq!(multi_line_string[1].len(), 2);
+        assert_eq!(multi_line_string[1][0], [102.0, 2.0]);
+        assert_eq!(multi_line_string[1][1], [103.0, 3.0]);
     }
 
     #[test]
@@ -467,18 +536,12 @@ mod tests {
         };
 
         assert_eq!(multi_polygon.coordinates().len(), 2);
-        assert_eq!(multi_polygon.coordinates()[0].len(), 1);
-        assert_eq!(multi_polygon.coordinates()[0][0].len(), 5);
-        assert_eq!(
-            multi_polygon.coordinates()[0][0][0].as_slice(),
-            &[102.0, 2.0]
-        );
-        assert_eq!(multi_polygon.coordinates()[1].len(), 1);
-        assert_eq!(multi_polygon.coordinates()[1][0].len(), 5);
-        assert_eq!(
-            multi_polygon.coordinates()[1][0][0].as_slice(),
-            &[100.0, 0.0]
-        );
+        assert_eq!(multi_polygon[0].len(), 1);
+        assert_eq!(multi_polygon[0][0].len(), 5);
+        assert_eq!(multi_polygon[0][0][0], [102.0, 2.0]);
+        assert_eq!(multi_polygon[1].len(), 1);
+        assert_eq!(multi_polygon[1][0].len(), 5);
+        assert_eq!(multi_polygon[1][0][0], [100.0, 0.0]);
     }
 
     #[test]
@@ -535,16 +598,24 @@ mod tests {
 
         assert_eq!(geom_collection.geometries().len(), 2);
 
-        let Geometry::Point(point) = &geom_collection.geometries()[0] else {
+        let Geometry::Point(point) = &geom_collection[0] else {
             panic!("Expected first geometry to be Point");
         };
-        assert_eq!(point.coordinates().as_slice(), &[100.0, 0.0]);
+        assert_eq!(point.coordinates(), [100.0, 0.0]);
 
-        let Geometry::LineString(line_string) = &geom_collection.geometries()[1] else {
+        let Geometry::LineString(line_string) = &geom_collection[1] else {
             panic!("Expected second geometry to be LineString");
         };
         assert_eq!(line_string.coordinates().len(), 2);
-        assert_eq!(line_string.coordinates()[0].as_slice(), &[101.0, 0.0]);
-        assert_eq!(line_string.coordinates()[1].as_slice(), &[102.0, 1.0]);
+        assert_eq!(line_string[0], [101.0, 0.0]);
+        assert_eq!(line_string[1], [102.0, 1.0]);
+    }
+
+    #[test]
+    fn test_point_construction() {
+        let Geometry::Point(pt_2d) = Geometry::new_point([0.0, 1.0]) else {
+            panic!("Expected Point geometry");
+        };
+        assert_eq!(*pt_2d.coordinates(), [0.0, 1.0]);
     }
 }

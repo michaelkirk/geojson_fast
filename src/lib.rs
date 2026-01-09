@@ -62,7 +62,7 @@ mod tests {
         let GeoJsonObjectValue::Point(point) = object.value else {
             panic!("Expected Point, got {:?}", object.value);
         };
-        assert_eq!(point.coordinates().as_slice(), &[125.6, 10.1]);
+        assert_eq!(point.coordinates(), [125.6, 10.1]);
         assert_eq!(object.bbox, None);
     }
 
@@ -80,7 +80,7 @@ mod tests {
         let GeoJsonObjectValue::Point(point) = object.value else {
             panic!("Expected Point, got {:?}", object.value);
         };
-        assert_eq!(point.coordinates().as_slice(), &[125.6, 10.1]);
+        assert_eq!(point.coordinates(), [125.6, 10.1]);
         assert_eq!(object.bbox, Some(BBox(125.0, 10.0, 126.0, 11.0)));
     }
 
