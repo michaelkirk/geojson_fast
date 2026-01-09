@@ -24,11 +24,9 @@ pub struct BBox(
 pub struct GeoJsonObject {
     #[serde(flatten)]
     value: GeoJsonObjectValue,
+
     #[serde(skip_serializing_if = "Option::is_none")]
     bbox: Option<BBox>,
-
-    #[serde(flatten)]
-    foreign_members: Option<Map>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -89,7 +87,6 @@ mod tests {
         let object = GeoJsonObject {
             value: GeoJsonObjectValue::Point(Point::new(Coordinate::from([125.6, 10.1]))),
             bbox: Some(BBox(125.0, 10.0, 126.0, 11.0)),
-            foreign_members: None,
         };
         let json = serde_json::to_value(&object).unwrap();
 
@@ -106,7 +103,6 @@ mod tests {
         let object = GeoJsonObject {
             value: GeoJsonObjectValue::Point(Point::new(Coordinate::from([125.6, 10.1]))),
             bbox: None,
-            foreign_members: None,
         };
         let json = serde_json::to_value(&object).unwrap();
 
