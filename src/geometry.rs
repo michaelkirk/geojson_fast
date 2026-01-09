@@ -16,7 +16,7 @@ pub enum Geometry {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Coordinate(Vec<f64>);
+pub struct Coordinate(TinyVec<f64, 2>);
 
 impl Index<usize> for Coordinate {
     type Output = f64;
@@ -27,16 +27,16 @@ impl Index<usize> for Coordinate {
 
 impl From<[f64; 2]> for Coordinate {
     fn from(value: [f64; 2]) -> Self {
-        let result = Self(value.into());
-        // debug_assert!(result.0.lives_on_stack());
-        // debug_assert_eq!(result.0.capacity(), 2);
+        let result = Self(TinyVec::from_array(value));
+        debug_assert!(result.0.lives_on_stack());
+        debug_assert_eq!(result.0.capacity(), 2);
         result
     }
 }
 
 impl PartialEq<&[f64]> for Coordinate {
     fn eq(&self, other: &&[f64]) -> bool {
-        self.0 == *other
+        self.0 == other
     }
 }
 
@@ -352,7 +352,7 @@ mod tests {
         let Geometry::Point(point) = geometry else {
             panic!("Expected Coordinates::Point, got {:?}", geometry);
         };
-        // assert!(point.coordinates.0.lives_on_stack());
+        assert!(point.coordinates.0.lives_on_stack());
         assert_eq!(point.coordinates(), [125.6, 10.1]);
     }
 
