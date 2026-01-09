@@ -27,13 +27,11 @@ pub struct FeatureCollection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Coordinate;
-    use crate::geometry::{LineString, Point};
 
     #[test]
     fn test_serialize_geojson_feature() {
         let feature = Feature {
-            geometry: Some(Geometry::Point(Point::new(Coordinate::from([125.6, 10.1])))),
+            geometry: Some(Geometry::new_point([125.6, 10.1])),
             properties: Some(
                 serde_json::json!({
                     "name": "Dinagat Islands"
@@ -138,7 +136,7 @@ mod tests {
     #[test]
     fn test_serialize_geojson_feature_with_id() {
         let feature = Feature {
-            geometry: Some(Geometry::Point(Point::new(Coordinate::from([125.6, 10.1])))),
+            geometry: Some(Geometry::new_point([125.6, 10.1])),
             properties: Some(
                 serde_json::json!({
                     "name": "Dinagat Islands"
@@ -194,7 +192,7 @@ mod tests {
     #[test]
     fn test_serialize_geojson_feature_with_numeric_id() {
         let feature = Feature {
-            geometry: Some(Geometry::Point(Point::new(Coordinate::from([125.6, 10.1])))),
+            geometry: Some(Geometry::new_point([125.6, 10.1])),
             properties: None,
             id: Some(FeatureId::Number(42.0)),
         };
@@ -238,7 +236,7 @@ mod tests {
         let feature_collection = FeatureCollection {
             features: vec![
                 Feature {
-                    geometry: Some(Geometry::Point(Point::new(Coordinate::from([102.0, 0.5])))),
+                    geometry: Some(Geometry::new_point([102.0, 0.5])),
                     properties: Some(
                         serde_json::json!({
                             "prop0": "value0"
@@ -250,12 +248,12 @@ mod tests {
                     id: None,
                 },
                 Feature {
-                    geometry: Some(Geometry::LineString(LineString::new(vec![
-                        Coordinate::from([102.0, 0.0]),
-                        Coordinate::from([103.0, 1.0]),
-                        Coordinate::from([104.0, 0.0]),
-                        Coordinate::from([105.0, 1.0]),
-                    ]))),
+                    geometry: Some(Geometry::new_linestring(vec![
+                        [102.0, 0.0],
+                        [103.0, 1.0],
+                        [104.0, 0.0],
+                        [105.0, 1.0],
+                    ])),
                     properties: Some(
                         serde_json::json!({
                             "prop0": "value0",
