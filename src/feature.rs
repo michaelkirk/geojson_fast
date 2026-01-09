@@ -16,16 +16,16 @@ pub struct Feature {
     pub geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub properties: Option<Map>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub struct FeatureCollection {
     pub features: Vec<Feature>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 #[cfg(test)]
@@ -45,7 +45,7 @@ mod tests {
                 .clone(),
             ),
             id: None,
-            foreign_members: None,
+            // foreign_members: None,
         };
 
         let json = serde_json::to_value(&feature).unwrap();
@@ -103,7 +103,7 @@ mod tests {
                 .clone(),
             ),
             id: None,
-            foreign_members: None,
+            // foreign_members: None,
         };
 
         let json = serde_json::to_value(&feature).unwrap();
@@ -151,7 +151,7 @@ mod tests {
                 .clone(),
             ),
             id: Some(FeatureId::String("feature-1".to_string())),
-            foreign_members: None,
+            // foreign_members: None,
         };
 
         let json = serde_json::to_value(&feature).unwrap();
@@ -201,7 +201,7 @@ mod tests {
             geometry: Some(Geometry::new_point([125.6, 10.1])),
             properties: None,
             id: Some(FeatureId::Number(42.0)),
-            foreign_members: None,
+            // foreign_members: None,
         };
 
         let json = serde_json::to_value(&feature).unwrap();
@@ -253,7 +253,7 @@ mod tests {
                         .clone(),
                     ),
                     id: None,
-                    foreign_members: None,
+                    // foreign_members: None,
                 },
                 Feature {
                     geometry: Some(Geometry::new_linestring(vec![
@@ -272,10 +272,10 @@ mod tests {
                         .clone(),
                     ),
                     id: None,
-                    foreign_members: None,
+                    // foreign_members: None,
                 },
             ],
-            foreign_members: None,
+            // foreign_members: None,
         };
 
         let json = serde_json::to_value(&feature_collection).unwrap();
@@ -404,7 +404,7 @@ mod tests {
     fn test_serialize_geojson_featurecollection_empty() {
         let feature_collection = FeatureCollection {
             features: vec![],
-            foreign_members: None,
+            // foreign_members: None,
         };
 
         let json = serde_json::to_value(&feature_collection).unwrap();

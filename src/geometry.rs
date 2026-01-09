@@ -1,4 +1,4 @@
-use crate::Map;
+// use crate::Map;
 use serde::{Deserialize, Serialize};
 use std::ops::Index;
 use tiny_vec::TinyVec;
@@ -61,8 +61,8 @@ impl Coordinate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     coordinates: Coordinate,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for Point {
@@ -76,7 +76,7 @@ impl Point {
     pub fn new(coordinates: Coordinate) -> Self {
         Self {
             coordinates,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
@@ -88,8 +88,8 @@ impl Point {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LineString {
     coordinates: Vec<Coordinate>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for LineString {
@@ -102,8 +102,8 @@ impl Index<usize> for LineString {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Polygon {
     coordinates: Vec<Vec<Coordinate>>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for Polygon {
@@ -116,8 +116,8 @@ impl Index<usize> for Polygon {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultiPoint {
     coordinates: Vec<Coordinate>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for MultiPoint {
@@ -130,8 +130,8 @@ impl Index<usize> for MultiPoint {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultiLineString {
     coordinates: Vec<Vec<Coordinate>>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for MultiLineString {
@@ -144,8 +144,8 @@ impl Index<usize> for MultiLineString {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MultiPolygon {
     coordinates: Vec<Vec<Vec<Coordinate>>>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for MultiPolygon {
@@ -158,8 +158,8 @@ impl Index<usize> for MultiPolygon {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GeometryCollection {
     geometries: Vec<Geometry>,
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    foreign_members: Option<Map>,
+    // #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    // foreign_members: Option<Map>,
 }
 
 impl Index<usize> for GeometryCollection {
@@ -173,7 +173,7 @@ impl LineString {
     pub fn new(coordinates: Vec<Coordinate>) -> Self {
         Self {
             coordinates,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
@@ -186,7 +186,7 @@ impl Polygon {
     pub fn new(coordinates: Vec<Vec<Coordinate>>) -> Self {
         Self {
             coordinates,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
@@ -199,7 +199,7 @@ impl MultiPoint {
     pub fn new(coordinates: Vec<Coordinate>) -> Self {
         Self {
             coordinates,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
@@ -212,7 +212,7 @@ impl MultiLineString {
     pub fn new(coordinates: Vec<Vec<Coordinate>>) -> Self {
         Self {
             coordinates,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
@@ -225,7 +225,7 @@ impl MultiPolygon {
     pub fn new(coordinates: Vec<Vec<Vec<Coordinate>>>) -> Self {
         Self {
             coordinates,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
@@ -238,7 +238,7 @@ impl GeometryCollection {
     pub fn new(geometries: Vec<Geometry>) -> Self {
         Self {
             geometries,
-            foreign_members: None,
+            // foreign_members: None,
         }
     }
 
