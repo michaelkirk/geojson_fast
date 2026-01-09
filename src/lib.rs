@@ -2,6 +2,7 @@ mod feature;
 mod geometry;
 
 use serde::{Deserialize, Serialize};
+use std::str::FromStr;
 // Re-export public types
 use crate::geometry::{
     GeometryCollection, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon,
@@ -27,6 +28,24 @@ pub struct GeoJsonObject {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     bbox: Option<BBox>,
+}
+impl GeoJsonObject {
+    pub fn value(&self) -> &GeoJsonObjectValue {
+        &self.value
+    }
+}
+
+#[derive(Debug)]
+pub enum Error {
+    InvalidJson(serde_json::Error),
+}
+
+impl FromStr for GeoJsonObject {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        serde_json::from_str(s).map_err(Error::InvalidJson)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

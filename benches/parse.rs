@@ -1,4 +1,4 @@
-use geojson_fast::GeoJsonObject;
+use geojson_fast::{GeoJsonObject, GeoJsonObjectValue};
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
@@ -8,7 +8,11 @@ fn parse_feature_collection_benchmark(c: &mut Criterion) {
 
     c.bench_function("parse (countries.geojson)", |b| {
         b.iter(|| {
-            let geojson: GeoJsonObject = serde_json::from_str(geojson_str).unwrap();
+            let geojson: GeoJsonObject = geojson_str.parse().unwrap();
+            let GeoJsonObjectValue::FeatureCollection(feature_collection) = geojson.value() else {
+                panic!("expected FeatureCollection");
+            };
+            assert_eq!(feature_collection.features.len(), 180);
             black_box(geojson)
         })
     });
@@ -19,7 +23,7 @@ fn parse_geometry_collection_benchmark(c: &mut Criterion) {
         let geojson_str = include_str!("../tests/fixtures/geometry_collection.geojson");
 
         b.iter(|| {
-            let geojson: GeoJsonObject = serde_json::from_str(geojson_str).unwrap();
+            let geojson: GeoJsonObject = geojson_str.parse().unwrap();
             black_box(geojson)
         });
     });

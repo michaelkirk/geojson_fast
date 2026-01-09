@@ -27,7 +27,10 @@ impl Index<usize> for Coordinate {
 
 impl From<[f64; 2]> for Coordinate {
     fn from(value: [f64; 2]) -> Self {
-        Self(TinyVec::from_array(value))
+        let result = Self(TinyVec::from_array(value));
+        assert!(result.0.lives_on_stack());
+        assert_eq!(result.0.capacity(), 2);
+        result
     }
 }
 
@@ -349,6 +352,7 @@ mod tests {
         let Geometry::Point(point) = geometry else {
             panic!("Expected Coordinates::Point, got {:?}", geometry);
         };
+        assert!(point.coordinates.0.lives_on_stack());
         assert_eq!(point.coordinates(), [125.6, 10.1]);
     }
 
