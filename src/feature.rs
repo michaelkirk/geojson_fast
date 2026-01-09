@@ -31,15 +31,12 @@ pub struct FeatureCollection {
 mod tests {
     use super::*;
     use crate::Position;
-    use crate::geometry::GeometryValue;
 
     #[test]
     fn test_serialize_geojson_feature() {
         let feature = Feature {
-            geometry: Some(Geometry {
-                value: GeometryValue::Point {
-                    coordinates: Position::from([125.6, 10.1]),
-                },
+            geometry: Some(Geometry::Point {
+                coordinates: Position::from([125.6, 10.1]),
             }),
             properties: Some(
                 serde_json::json!({
@@ -83,15 +80,11 @@ mod tests {
             "#;
 
         let feature: Feature = serde_json::from_str(json).expect("Failed to parse Feature");
-
-        assert!(feature.geometry.is_some());
-
         let geometry = feature.geometry.unwrap();
-        if let GeometryValue::Point { coordinates } = geometry.value {
-            assert_eq!(coordinates.as_slice(), &[125.6, 10.1]);
-        } else {
+        let Geometry::Point { coordinates } = geometry else {
             panic!("Expected Point geometry");
-        }
+        };
+        assert_eq!(coordinates.as_slice(), &[125.6, 10.1]);
 
         assert!(feature.properties.is_some());
         let properties = feature.properties.unwrap();
@@ -149,10 +142,8 @@ mod tests {
     #[test]
     fn test_serialize_geojson_feature_with_id() {
         let feature = Feature {
-            geometry: Some(Geometry {
-                value: GeometryValue::Point {
-                    coordinates: Position::from([125.6, 10.1]),
-                },
+            geometry: Some(Geometry::Point {
+                coordinates: Position::from([125.6, 10.1]),
             }),
             properties: Some(
                 serde_json::json!({
@@ -209,10 +200,8 @@ mod tests {
     #[test]
     fn test_serialize_geojson_feature_with_numeric_id() {
         let feature = Feature {
-            geometry: Some(Geometry {
-                value: GeometryValue::Point {
-                    coordinates: Position::from([125.6, 10.1]),
-                },
+            geometry: Some(Geometry::Point {
+                coordinates: Position::from([125.6, 10.1]),
             }),
             properties: None,
             id: Some(FeatureId::Number(42.0)),
@@ -257,10 +246,8 @@ mod tests {
         let feature_collection = FeatureCollection {
             features: vec![
                 Feature {
-                    geometry: Some(Geometry {
-                        value: GeometryValue::Point {
-                            coordinates: Position::from([102.0, 0.5]),
-                        },
+                    geometry: Some(Geometry::Point {
+                        coordinates: Position::from([102.0, 0.5]),
                     }),
                     properties: Some(
                         serde_json::json!({
@@ -273,15 +260,13 @@ mod tests {
                     id: None,
                 },
                 Feature {
-                    geometry: Some(Geometry {
-                        value: GeometryValue::LineString {
-                            coordinates: vec![
-                                Position::from([102.0, 0.0]),
-                                Position::from([103.0, 1.0]),
-                                Position::from([104.0, 0.0]),
-                                Position::from([105.0, 1.0]),
-                            ],
-                        },
+                    geometry: Some(Geometry::LineString {
+                        coordinates: vec![
+                            Position::from([102.0, 0.0]),
+                            Position::from([103.0, 1.0]),
+                            Position::from([104.0, 0.0]),
+                            Position::from([105.0, 1.0]),
+                        ],
                     }),
                     properties: Some(
                         serde_json::json!({
@@ -377,26 +362,22 @@ mod tests {
         // Verify first feature
         let feature1 = &fc.features[0];
         assert!(feature1.geometry.is_some());
-        if let GeometryValue::Point { coordinates } = &feature1.geometry.as_ref().unwrap().value {
-            assert_eq!(coordinates.as_slice(), &[102.0, 0.5]);
-        } else {
+        let Geometry::Point { coordinates } = &feature1.geometry.as_ref().unwrap() else {
             panic!("Expected Point geometry in first feature");
-        }
+        };
+        assert_eq!(coordinates.as_slice(), &[102.0, 0.5]);
         assert!(feature1.properties.is_some());
         assert_eq!(feature1.properties.as_ref().unwrap()["prop0"], "value0");
 
         // Verify second feature
         let feature2 = &fc.features[1];
         assert!(feature2.geometry.is_some());
-        if let GeometryValue::LineString { coordinates } =
-            &feature2.geometry.as_ref().unwrap().value
-        {
-            assert_eq!(coordinates.len(), 4);
-            assert_eq!(coordinates[0].as_slice(), &[102.0, 0.0]);
-            assert_eq!(coordinates[3].as_slice(), &[105.0, 1.0]);
-        } else {
+        let Geometry::LineString { coordinates } = &feature2.geometry.as_ref().unwrap() else {
             panic!("Expected LineString geometry in second feature");
-        }
+        };
+        assert_eq!(coordinates.len(), 4);
+        assert_eq!(coordinates[0].as_slice(), &[102.0, 0.0]);
+        assert_eq!(coordinates[3].as_slice(), &[105.0, 1.0]);
     }
 
     #[test]
