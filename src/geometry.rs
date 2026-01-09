@@ -28,8 +28,8 @@ impl Index<usize> for Coordinate {
 impl From<[f64; 2]> for Coordinate {
     fn from(value: [f64; 2]) -> Self {
         let result = Self(TinyVec::from_array(value));
-        assert!(result.0.lives_on_stack());
-        assert_eq!(result.0.capacity(), 2);
+        debug_assert!(result.0.lives_on_stack());
+        debug_assert_eq!(result.0.capacity(), 2);
         result
     }
 }
