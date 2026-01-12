@@ -1,7 +1,6 @@
 // use crate::Map;
 use serde::{Deserialize, Serialize};
 use std::ops::Index;
-use tiny_vec::TinyVec;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]

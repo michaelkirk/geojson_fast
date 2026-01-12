@@ -4,11 +4,11 @@ mod geometry;
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 // Re-export public types
-use crate::geometry::{
-    GeometryCollection, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon,
+pub use crate::geometry::{
+    Coordinate, Geometry, GeometryCollection, LineString, MultiLineString, MultiPoint,
+    MultiPolygon, Point, Polygon,
 };
 pub use feature::{Feature, FeatureCollection, FeatureId};
-pub use geometry::{Coordinate, Geometry};
 
 // TODO: newtype to hide serde export? Probably not worthwhile since ultimately we need to return the serde_json::Value or invent our own parallel type hierarchy.
 pub type Map = serde_json::Map<String, serde_json::Value>;
@@ -40,27 +40,32 @@ pub enum Error {
     InvalidJson(serde_json::Error),
 }
 
-impl FromStr for GeoJsonObject {
-    type Err = Error;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        serde_json::from_str(s).map_err(Error::InvalidJson)
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum GeoJsonObjectValue {
     FeatureCollection(FeatureCollection),
-    // Feature(Feature),
-    // Point(Point),
-    // LineString(LineString),
-    // Polygon(Polygon),
-    // MultiPoint(MultiPoint),
-    // MultiLineString(MultiLineString),
-    // MultiPolygon(MultiPolygon),
-    // GeometryCollection(GeometryCollection),
+    Feature(Feature),
+    Point(Point),
+    LineString(LineString),
+    Polygon(Polygon),
+    MultiPoint(MultiPoint),
+    MultiLineString(MultiLineString),
+    MultiPolygon(MultiPolygon),
+    GeometryCollection(GeometryCollection),
 }
+
+macro_rules! from_str_serde_json_impl {
+    ($($for:ty),+) => {$(
+     impl FromStr for $for {
+            type Err = Error;
+
+            fn from_str(s: &str) -> Result<Self, Self::Err> {
+                serde_json::from_str(s).map_err(Error::InvalidJson)
+            }
+      }
+    )+}
+}
+from_str_serde_json_impl!(Point, LineString, Polygon, MultiPoint, MultiLineString, MultiPolygon, GeometryCollection, Geometry, Feature, FeatureCollection, GeoJsonObject);
 
 #[cfg(test)]
 mod tests {
