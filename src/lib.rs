@@ -51,15 +51,15 @@ impl FromStr for GeoJsonObject {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum GeoJsonObjectValue {
-    Feature(Feature),
     FeatureCollection(FeatureCollection),
-    Point(Point),
-    LineString(LineString),
-    Polygon(Polygon),
-    MultiPoint(MultiPoint),
-    MultiLineString(MultiLineString),
-    MultiPolygon(MultiPolygon),
-    GeometryCollection(GeometryCollection),
+    // Feature(Feature),
+    // Point(Point),
+    // LineString(LineString),
+    // Polygon(Polygon),
+    // MultiPoint(MultiPoint),
+    // MultiLineString(MultiLineString),
+    // MultiPolygon(MultiPolygon),
+    // GeometryCollection(GeometryCollection),
 }
 
 #[cfg(test)]
@@ -67,84 +67,100 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_geojson_point_with_no_bbox() {
-        let json = r#"
-            {
-                "type": "Point",
-                "coordinates": [125.6, 10.1]
-            }
-            "#;
-
-        let object: GeoJsonObject = serde_json::from_str(json).expect("Failed to parse Geometry");
-        let GeoJsonObjectValue::Point(point) = object.value else {
-            panic!("Expected Point, got {:?}", object.value);
+    fn test_enum_parsing() {
+        let geojson_str = include_str!("../tests/fixtures/countries.geojson");
+        let geojson: GeoJsonObject = geojson_str.parse().unwrap();
+        let GeoJsonObjectValue::FeatureCollection(feature_collection) = geojson.value() else {
+            panic!("expected FeatureCollection");
         };
-        assert_eq!(point.coordinates(), [125.6, 10.1]);
-        assert_eq!(object.bbox, None);
+        assert_eq!(feature_collection.features.len(), 180);
     }
-
     #[test]
-    fn test_parse_geojson_point_with_bbox() {
-        let json = r#"
-            {
-                "type": "Point",
-                "coordinates": [125.6, 10.1],
-                "bbox": [125.0, 10.0, 126.0, 11.0]
-            }
-            "#;
-
-        let object: GeoJsonObject = serde_json::from_str(json).expect("Failed to parse Geometry");
-        let GeoJsonObjectValue::Point(point) = object.value else {
-            panic!("Expected Point, got {:?}", object.value);
-        };
-        assert_eq!(point.coordinates(), [125.6, 10.1]);
-        assert_eq!(object.bbox, Some(BBox(125.0, 10.0, 126.0, 11.0)));
+    fn test_struct_parsing() {
+        let geojson_str = include_str!("../tests/fixtures/countries.geojson");
+        let feature_collection: FeatureCollection = geojson_str.parse().unwrap();
+        assert_eq!(feature_collection.features.len(), 180);
     }
-
-    #[test]
-    fn test_serialize_geojson_point_with_bbox() {
-        let object = GeoJsonObject {
-            value: GeoJsonObjectValue::Point(Point::new(Coordinate::from([125.6, 10.1]))),
-            bbox: Some(BBox(125.0, 10.0, 126.0, 11.0)),
-        };
-        let json = serde_json::to_value(&object).unwrap();
-
-        let expected = serde_json::json!({
-            "type": "Point",
-            "coordinates": [125.6, 10.1],
-            "bbox": [125.0, 10.0, 126.0, 11.0]
-        });
-        assert_eq!(json, expected);
-    }
-
-    #[test]
-    fn test_serialize_geojson_point_without_bbox() {
-        let object = GeoJsonObject {
-            value: GeoJsonObjectValue::Point(Point::new(Coordinate::from([125.6, 10.1]))),
-            bbox: None,
-        };
-        let json = serde_json::to_value(&object).unwrap();
-
-        let expected = serde_json::json!({
-            "type": "Point",
-            "coordinates": [125.6, 10.1]
-        });
-        assert_eq!(json, expected);
-    }
-
-    //     #[test]
-    //     fn test_point_with_foreign_members() {
-    //         let geometry = Geometry::Point {
-    //             coordinates: Coordinate::from([125.6, 10.1]),
-    //         };
     //
-    //         let json = serde_json::to_value(&geometry).unwrap();
+    //     #[test]
+    //     fn test_parse_geojson_point_with_no_bbox() {
+    //         let json = r#"
+    //             {
+    //                 "type": "Point",
+    //                 "coordinates": [125.6, 10.1]
+    //             }
+    //             "#;
+    //
+    //         let object: GeoJsonObject = serde_json::from_str(json).expect("Failed to parse Geometry");
+    //         let GeoJsonObjectValue::Point(point) = object.value else {
+    //             panic!("Expected Point, got {:?}", object.value);
+    //         };
+    //         assert_eq!(point.coordinates(), [125.6, 10.1]);
+    //         assert_eq!(object.bbox, None);
+    //     }
+    //
+    //     #[test]
+    //     fn test_parse_geojson_point_with_bbox() {
+    //         let json = r#"
+    //             {
+    //                 "type": "Point",
+    //                 "coordinates": [125.6, 10.1],
+    //                 "bbox": [125.0, 10.0, 126.0, 11.0]
+    //             }
+    //             "#;
+    //
+    //         let object: GeoJsonObject = serde_json::from_str(json).expect("Failed to parse Geometry");
+    //         let GeoJsonObjectValue::Point(point) = object.value else {
+    //             panic!("Expected Point, got {:?}", object.value);
+    //         };
+    //         assert_eq!(point.coordinates(), [125.6, 10.1]);
+    //         assert_eq!(object.bbox, Some(BBox(125.0, 10.0, 126.0, 11.0)));
+    //     }
+    //
+    //     #[test]
+    //     fn test_serialize_geojson_point_with_bbox() {
+    //         let object = GeoJsonObject {
+    //             value: GeoJsonObjectValue::Point(Point::new(Coordinate::from([125.6, 10.1]))),
+    //             bbox: Some(BBox(125.0, 10.0, 126.0, 11.0)),
+    //         };
+    //         let json = serde_json::to_value(&object).unwrap();
+    //
     //         let expected = serde_json::json!({
     //             "type": "Point",
     //             "coordinates": [125.6, 10.1],
     //             "bbox": [125.0, 10.0, 126.0, 11.0]
     //         });
-    //
     //         assert_eq!(json, expected);
     //     }
+    //
+    //     #[test]
+    //     fn test_serialize_geojson_point_without_bbox() {
+    //         let object = GeoJsonObject {
+    //             value: GeoJsonObjectValue::Point(Point::new(Coordinate::from([125.6, 10.1]))),
+    //             bbox: None,
+    //         };
+    //         let json = serde_json::to_value(&object).unwrap();
+    //
+    //         let expected = serde_json::json!({
+    //             "type": "Point",
+    //             "coordinates": [125.6, 10.1]
+    //         });
+    //         assert_eq!(json, expected);
+    //     }
+    //
+    //     //     #[test]
+    //     //     fn test_point_with_foreign_members() {
+    //     //         let geometry = Geometry::Point {
+    //     //             coordinates: Coordinate::from([125.6, 10.1]),
+    //     //         };
+    //     //
+    //     //         let json = serde_json::to_value(&geometry).unwrap();
+    //     //         let expected = serde_json::json!({
+    //     //             "type": "Point",
+    //     //             "coordinates": [125.6, 10.1],
+    //     //             "bbox": [125.0, 10.0, 126.0, 11.0]
+    //     //         });
+    //     //
+    //     //         assert_eq!(json, expected);
+    //     //     }
 }

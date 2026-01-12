@@ -1,5 +1,6 @@
-use crate::{Geometry, Map};
+use crate::{Error, GeoJsonObject, Geometry, Map};
 use serde::{Deserialize, Serialize};
+use std::str::FromStr;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -26,6 +27,14 @@ pub struct FeatureCollection {
     pub features: Vec<Feature>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
     // foreign_members: Option<Map>,
+}
+
+impl FromStr for FeatureCollection {
+    type Err = Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        serde_json::from_str(s).map_err(Error::InvalidJson)
+    }
 }
 
 #[cfg(test)]
