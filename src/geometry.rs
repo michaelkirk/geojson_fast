@@ -1,6 +1,7 @@
 // use crate::Map;
 use serde::{Deserialize, Serialize};
 use std::ops::Index;
+use tiny_vec::TinyVec;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -15,7 +16,7 @@ pub enum Geometry {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Coordinate([f64; 2]);
+pub struct Coordinate(TinyVec<f64, 2>);
 
 impl Index<usize> for Coordinate {
     type Output = f64;
@@ -26,9 +27,18 @@ impl Index<usize> for Coordinate {
 
 impl From<[f64; 2]> for Coordinate {
     fn from(value: [f64; 2]) -> Self {
+        let result = Self(value.into());
+        debug_assert!(result.0.lives_on_stack());
+        debug_assert_eq!(result.0.capacity(), 2);
+        result
+    }
+}
+
+impl From<TinyVec<f64, 2>> for Coordinate {
+    fn from(value: TinyVec<f64, 2>) -> Self {
         let result = Self(value);
-        // debug_assert!(result.0.lives_on_stack());
-        // debug_assert_eq!(result.0.capacity(), 2);
+        debug_assert!(result.0.lives_on_stack());
+        debug_assert_eq!(result.0.capacity(), 2);
         result
     }
 }

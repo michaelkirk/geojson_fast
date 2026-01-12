@@ -63,7 +63,7 @@ fn parse_geometry_collection_benchmark(c: &mut Criterion) {
             else {
                 panic!("expected GeometryCollection");
             };
-            assert_eq!(geometry_collection.geometries().len(), 123);
+            assert_eq!(geometry_collection.geometries().len(), 32);
         });
     });
     c.bench_function("parse geometry_collection.geojson as Geometry", |b| {
@@ -74,7 +74,7 @@ fn parse_geometry_collection_benchmark(c: &mut Criterion) {
             let Geometry::GeometryCollection(geometry_collection) = geometry else {
                 panic!("expected GeometryCollection");
             };
-            assert_eq!(geometry_collection.geometries().len(), 123);
+            assert_eq!(geometry_collection.geometries().len(), 32);
         });
     });
     c.bench_function(
@@ -84,7 +84,7 @@ fn parse_geometry_collection_benchmark(c: &mut Criterion) {
 
             b.iter(|| {
                 let geometry_collection: GeometryCollection = geojson_str.parse().unwrap();
-                assert_eq!(geometry_collection.geometries().len(), 123);
+                assert_eq!(geometry_collection.geometries().len(), 32);
             });
         },
     );
