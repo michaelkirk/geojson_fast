@@ -1,5 +1,6 @@
 // use crate::Map;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use std::ops::Index;
 use tiny_vec::TinyVec;
 
@@ -13,6 +14,52 @@ pub enum Geometry {
     MultiLineString(MultiLineString),
     MultiPolygon(MultiPolygon),
     GeometryCollection(GeometryCollection),
+}
+
+enum Coordinates {
+    ZeroDimensional(Coordinate),
+    OneDimensional(Vec<Coordinate>),
+    TwoDimensional(Vec<Vec<Coordinate>>),
+    ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UnparsedGeometry<'a> {
+    r#type: String,
+    #[serde(borrow)]
+    coordinates: Option<RawCoordinates<'a>>,
+    #[serde(borrow)]
+    geometries: Option<&'a RawValue>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RawCoordinates<'a>(#[serde(borrow)] &'a RawValue);
+
+impl RawCoordinates<'_> {
+    fn get(&self) -> &str {
+        self.0.get()
+    }
+
+    fn dimensions(&self) -> Option<usize> {
+        let mut arrays = 0;
+        for char in self.0.get().chars() {
+            if char.is_whitespace() {
+                continue;
+            }
+            if char == '[' {
+                arrays += 1
+            } else {
+                println!("After {arrays} arrays, encountered non-brace: {char}");
+                break;
+            }
+        }
+        if arrays == 0 {
+            debug_assert!(false, "TODO: handle invalid coordinates with no arrays");
+            None
+        } else {
+            Some(arrays - 1)
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -316,6 +363,49 @@ impl Geometry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod unparsed_geometry {
+        use super::*;
+
+        #[test]
+        fn test_parse_geojson_point() {
+            let json = r#"
+            {
+                "type": "Point",
+                "coordinates": [125.6,      10.1]
+            }
+            "#;
+
+            let geometry: UnparsedGeometry =
+                serde_json::from_str(json).expect("Failed to parse Geometry");
+
+            assert_eq!(geometry.r#type, "Point");
+            assert_eq!(geometry.coordinates.unwrap().get(), "[125.6,      10.1]");
+        }
+
+        #[test]
+        fn test_parse_geojson_linestring() {
+            let json = r#"
+            {
+                "type": "LineString",
+                "coordinates": [
+                    [100.0, 0.0],
+                    [101.0, 1.0]
+                ]
+            }
+            "#;
+
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+
+            let Geometry::LineString(line_string) = geometry else {
+                panic!("Expected Coordinates::LineString, got {:?}", geometry);
+            };
+
+            assert_eq!(line_string.coordinates().len(), 2);
+            assert_eq!(line_string[0], [100.0, 0.0]);
+            assert_eq!(line_string[1], [101.0, 1.0]);
+        }
+    }
 
     #[test]
     fn position() {
