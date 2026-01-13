@@ -1,11 +1,11 @@
 mod feature;
 mod geometry;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt::Formatter;
 use std::str::FromStr;
 // Re-export public types
-use crate::Error::InvalidJson;
+use crate::geometry::Coordinates;
 pub use crate::geometry::{
     Coordinate, Geometry, GeometryCollection, LineString, MultiLineString, MultiPoint,
     MultiPolygon, Point, Polygon,
@@ -23,7 +23,7 @@ pub struct BBox(
     pub(crate) f64,
 );
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct GeoJsonObject {
     #[serde(flatten)]
     value: GeoJsonObjectValue,
@@ -31,6 +31,7 @@ pub struct GeoJsonObject {
     #[serde(skip_serializing_if = "Option::is_none")]
     bbox: Option<BBox>,
 }
+
 impl GeoJsonObject {
     pub fn value(&self) -> &GeoJsonObjectValue {
         &self.value
@@ -46,7 +47,7 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            InvalidJson(err) => write!(f, "{}", err),
+            Error::InvalidJson(err) => write!(f, "{}", err),
             // TODO: break down this error case into something more fine grained
             Error::InvalidGeometry => write!(
                 f,
@@ -63,7 +64,7 @@ impl From<serde_json::Error> for Error {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type")]
 pub enum GeoJsonObjectValue {
     FeatureCollection(FeatureCollection),
@@ -75,6 +76,161 @@ pub enum GeoJsonObjectValue {
     MultiLineString(MultiLineString),
     MultiPolygon(MultiPolygon),
     GeometryCollection(GeometryCollection),
+}
+
+impl<'de> Deserialize<'de> for GeoJsonObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw_geojson_object = RawGeoJsonObject::deserialize(deserializer)?;
+        GeoJsonObject::try_from(raw_geojson_object).map_err(serde::de::Error::custom)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+enum GeoJsonObjectType {
+    FeatureCollection,
+    Feature,
+    Point,
+    LineString,
+    Polygon,
+    MultiPoint,
+    MultiLineString,
+    MultiPolygon,
+    GeometryCollection,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct RawGeoJsonObject {
+    r#type: GeoJsonObjectType,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bbox: Option<BBox>,
+
+    // non-collection Geometry
+    coordinates: Option<Coordinates>,
+
+    // GeometryCollection
+    geometries: Option<Vec<Geometry>>,
+
+    // FeatureCollection
+    features: Option<Vec<Feature>>,
+
+    // Feature
+    id: Option<FeatureId>,
+    geometry: Option<Geometry>,
+    properties: Option<Map>,
+}
+
+impl TryFrom<RawGeoJsonObject> for GeoJsonObject {
+    type Error = Error;
+
+    fn try_from(value: RawGeoJsonObject) -> Result<Self, Self::Error> {
+        let geojson_object_value = match value {
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::FeatureCollection,
+                coordinates: None,
+                geometries: None,
+                geometry: None,
+                id: None,
+                properties: None,
+                features: Some(features),
+                ..
+            } => GeoJsonObjectValue::FeatureCollection(FeatureCollection { features }),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::Feature,
+                coordinates: None,
+                geometries: None,
+                features: None,
+                id,
+                geometry,
+                properties,
+                ..
+            } => GeoJsonObjectValue::Feature(Feature {
+                id,
+                geometry,
+                properties,
+            }),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::Point,
+                coordinates: Some(Coordinates::ZeroDimensional(coordinates)),
+                geometries: None,
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::Point(Point::new(coordinates)),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::LineString,
+                coordinates: Some(Coordinates::OneDimensional(coordinates)),
+                geometries: None,
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::LineString(LineString::new(coordinates)),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::Polygon,
+                coordinates: Some(Coordinates::TwoDimensional(coordinates)),
+                geometries: None,
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::Polygon(Polygon::new(coordinates)),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::MultiPoint,
+                coordinates: Some(Coordinates::OneDimensional(coordinates)),
+                geometries: None,
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::MultiPoint(MultiPoint::new(coordinates)),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::MultiLineString,
+                coordinates: Some(Coordinates::TwoDimensional(coordinates)),
+                geometries: None,
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::MultiLineString(MultiLineString::new(coordinates)),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::MultiPolygon,
+                coordinates: Some(Coordinates::ThreeDimensional(coordinates)),
+                geometries: None,
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::MultiPolygon(MultiPolygon::new(coordinates)),
+            RawGeoJsonObject {
+                r#type: GeoJsonObjectType::GeometryCollection,
+                coordinates: None,
+                geometries: Some(geometries),
+                features: None,
+                id: None,
+                geometry: None,
+                properties: None,
+                ..
+            } => GeoJsonObjectValue::GeometryCollection(GeometryCollection::new(geometries)),
+            // TODO: invalid Feature? FeatureCollection?
+            _ => return Err(Error::InvalidGeometry),
+        };
+
+        Ok(GeoJsonObject {
+            value: geojson_object_value,
+            bbox: value.bbox,
+        })
+    }
 }
 
 macro_rules! from_str_serde_json_impl {

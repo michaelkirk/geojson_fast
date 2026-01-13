@@ -1,4 +1,3 @@
-// use crate::Map;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
@@ -22,64 +21,62 @@ impl<'de> Deserialize<'de> for Geometry {
     where
         D: Deserializer<'de>,
     {
-        let unparsed_geometry = UnparsedGeometry::deserialize(deserializer)?;
+        let unparsed_geometry = RawGeometry::deserialize(deserializer)?;
         unparsed_geometry.try_into().map_err(D::Error::custom)
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-enum Coordinates {
+pub(crate) enum Coordinates {
     ZeroDimensional(Coordinate),
     OneDimensional(Vec<Coordinate>),
     TwoDimensional(Vec<Vec<Coordinate>>),
     ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
 }
 
+impl TryFrom<RawCoordinates<'_>> for Coordinates {
+    type Error = crate::Error;
+
+    fn try_from(value: RawCoordinates) -> Result<Self, Self::Error> {
+        let Some(dimensions) = value.dimensions() else {
+            return Err(crate::Error::InvalidGeometry);
+        };
+        Ok(match dimensions {
+            0 => {
+                let coords = serde_json::from_str::<Coordinate>(value.get())?;
+                Coordinates::ZeroDimensional(coords)
+            }
+            1 => {
+                let coords = serde_json::from_str::<Vec<Coordinate>>(value.get())?;
+                Coordinates::OneDimensional(coords)
+            }
+            2 => {
+                let coords = serde_json::from_str::<Vec<Vec<Coordinate>>>(value.get())?;
+                Coordinates::TwoDimensional(coords)
+            }
+            3 => {
+                let coords = serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(value.get())?;
+                Coordinates::ThreeDimensional(coords)
+            }
+            _ => return Err(crate::Error::InvalidGeometry),
+        })
+    }
+}
 impl<'de> Deserialize<'de> for Coordinates {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
         let raw_coordinates = RawCoordinates::deserialize(deserializer)?;
-        match raw_coordinates
-            .dimensions()
-            .expect("TODO: handle empty coordinates")
-        {
-            0 => {
-                let coords = serde_json::from_str::<Coordinate>(&raw_coordinates.0.get())
-                    .map_err(D::Error::custom)?;
-                Ok(Coordinates::ZeroDimensional(coords))
-            }
-            1 => {
-                let coords = serde_json::from_str::<Vec<Coordinate>>(&raw_coordinates.0.get())
-                    .map_err(D::Error::custom)?;
-                Ok(Coordinates::OneDimensional(coords))
-            }
-            2 => {
-                let coords = serde_json::from_str::<Vec<Vec<Coordinate>>>(&raw_coordinates.0.get())
-                    .map_err(D::Error::custom)?;
-                Ok(Coordinates::TwoDimensional(coords))
-            }
-            3 => {
-                let coords =
-                    serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(&raw_coordinates.0.get())
-                        .map_err(D::Error::custom)?;
-                Ok(Coordinates::ThreeDimensional(coords))
-            }
-            _ => Err(D::Error::custom(format!(
-                "Unsupported coordinates dimensions: {:?}",
-                raw_coordinates.dimensions()
-            ))),
-        }
+        raw_coordinates.try_into().map_err(D::Error::custom)
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UnparsedGeometry<'a> {
+pub struct RawGeometry {
     r#type: GeometryType,
     coordinates: Option<Coordinates>,
-    #[serde(borrow)]
-    geometries: Option<&'a RawValue>,
+    geometries: Option<Vec<Geometry>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -93,49 +90,46 @@ enum GeometryType {
     GeometryCollection,
 }
 
-impl TryFrom<UnparsedGeometry<'_>> for Geometry {
+impl TryFrom<RawGeometry> for Geometry {
     type Error = crate::Error;
 
-    fn try_from(value: UnparsedGeometry) -> Result<Self, Self::Error> {
+    fn try_from(value: RawGeometry) -> Result<Self, Self::Error> {
         Ok(match value {
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::Point,
                 coordinates: Some(Coordinates::ZeroDimensional(coordinates)),
                 geometries: None,
             } => Geometry::Point(Point { coordinates }),
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::LineString,
                 coordinates: Some(Coordinates::OneDimensional(coordinates)),
                 geometries: None,
             } => Geometry::LineString(LineString { coordinates }),
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::Polygon,
                 coordinates: Some(Coordinates::TwoDimensional(coordinates)),
                 geometries: None,
             } => Geometry::Polygon(Polygon { coordinates }),
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::MultiPoint,
                 coordinates: Some(Coordinates::OneDimensional(coordinates)),
                 geometries: None,
             } => Geometry::MultiPoint(MultiPoint { coordinates }),
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::MultiLineString,
                 coordinates: Some(Coordinates::TwoDimensional(coordinates)),
                 geometries: None,
             } => Geometry::MultiLineString(MultiLineString { coordinates }),
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::MultiPolygon,
                 coordinates: Some(Coordinates::ThreeDimensional(coordinates)),
                 geometries: None,
             } => Geometry::MultiPolygon(MultiPolygon { coordinates }),
-            UnparsedGeometry {
+            RawGeometry {
                 r#type: GeometryType::GeometryCollection,
                 coordinates: None,
-                geometries: Some(raw_geometries),
-            } => {
-                let geometries = serde_json::from_str::<Vec<Geometry>>(raw_geometries.get())?;
-                Geometry::GeometryCollection(GeometryCollection { geometries })
-            }
+                geometries: Some(geometries),
+            } => Geometry::GeometryCollection(GeometryCollection { geometries }),
             _ => return Err(crate::Error::InvalidGeometry),
         })
     }
@@ -479,7 +473,7 @@ mod tests {
             }
             "#;
 
-            let geometry: UnparsedGeometry =
+            let geometry: RawGeometry =
                 serde_json::from_str(json).expect("Failed to parse Geometry");
 
             assert_eq!(geometry.r#type, GeometryType::Point);
@@ -503,7 +497,7 @@ mod tests {
             }
             "#;
 
-            let geometry: UnparsedGeometry =
+            let geometry: RawGeometry =
                 serde_json::from_str(json).expect("Failed to parse Geometry");
 
             assert_eq!(geometry.r#type, GeometryType::LineString);
