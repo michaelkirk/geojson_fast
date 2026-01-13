@@ -10,10 +10,10 @@ pub enum FeatureId {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
-pub struct Feature {
+pub struct Feature<G = Geometry> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<FeatureId>,
-    pub geometry: Option<Geometry>,
+    pub geometry: Option<G>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub properties: Option<Map>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -22,10 +22,16 @@ pub struct Feature {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
-pub struct FeatureCollection {
-    pub features: Vec<Feature>,
+pub struct FeatureCollection<G = Geometry> {
+    pub features: Vec<Feature<G>>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
     // foreign_members: Option<Map>,
+}
+
+impl<'de, G: serde::Deserialize<'de>> FeatureCollection<G> {
+    pub fn from_str(geojson_str: &'de str) -> Result<Self, crate::Error> {
+        Ok(serde_json::from_str(geojson_str)?)
+    }
 }
 
 #[cfg(test)]
@@ -92,7 +98,7 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_feature_with_null_geometry() {
-        let feature = Feature {
+        let feature: Feature = Feature {
             geometry: None,
             properties: Some(
                 serde_json::json!({
@@ -402,7 +408,7 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_featurecollection_empty() {
-        let feature_collection = FeatureCollection {
+        let feature_collection: FeatureCollection = FeatureCollection {
             features: vec![],
             // foreign_members: None,
         };

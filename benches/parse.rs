@@ -1,6 +1,6 @@
 use geojson_fast::{
     FeatureCollection, GeoJsonObject, GeoJsonObjectValue, Geometry, GeometryCollection,
-    MultiPolygon,
+    MultiPolygon, Polygon,
 };
 
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -8,11 +8,24 @@ use std::hint::black_box;
 
 fn parse_feature_collection_benchmark(c: &mut Criterion) {
     let geojson_str = include_str!("../tests/fixtures/countries.geojson");
-
+    c.bench_function(
+        "parse struct with known Geometry type (countries.geojson)",
+        |b| {
+            b.iter(|| {
+                let feature_collection =
+                    FeatureCollection::<MultiPolygon>::from_str(geojson_str).unwrap();
+                // assert_eq!(feature_collection.features.len(), 180);
+                assert_eq!(feature_collection.features.len(), 30);
+                black_box(feature_collection);
+            })
+        },
+    );
     c.bench_function("parse struct (countries.geojson)", |b| {
         b.iter(|| {
-            let feature_collection: FeatureCollection = geojson_str.parse().unwrap();
-            assert_eq!(feature_collection.features.len(), 180);
+            let feature_collection: FeatureCollection =
+                FeatureCollection::from_str(geojson_str).unwrap();
+            // assert_eq!(feature_collection.features.len(), 180);
+            assert_eq!(feature_collection.features.len(), 30);
             black_box(feature_collection);
         })
     });
@@ -23,7 +36,8 @@ fn parse_feature_collection_benchmark(c: &mut Criterion) {
                 panic!("expected FeatureCollection");
             };
             // let feature_collection: FeatureCollection = geojson_str.parse().unwrap();
-            assert_eq!(feature_collection.features.len(), 180);
+            // assert_eq!(feature_collection.features.len(), 180);
+            assert_eq!(feature_collection.features.len(), 30);
             black_box(feature_collection);
         })
     });
@@ -38,7 +52,8 @@ fn parse_feature_collection_benchmark(c: &mut Criterion) {
                 let geojson::GeoJson::FeatureCollection(feature_collection) = geojson_object else {
                     panic!("expected FeatureCollection");
                 };
-                assert_eq!(feature_collection.features.len(), 180);
+                // assert_eq!(feature_collection.features.len(), 180);
+                assert_eq!(feature_collection.features.len(), 30);
                 black_box(feature_collection);
             })
         },

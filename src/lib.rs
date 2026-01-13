@@ -40,6 +40,12 @@ pub enum Error {
     InvalidJson(serde_json::Error),
 }
 
+impl From<serde_json::Error> for Error {
+    fn from(value: serde_json::Error) -> Self {
+        Self::InvalidJson(value)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum GeoJsonObjectValue {
@@ -74,10 +80,16 @@ from_str_serde_json_impl!(
     MultiPolygon,
     GeometryCollection,
     Geometry,
-    Feature,
-    FeatureCollection,
     GeoJsonObject
 );
+
+// impl<T: Deserialize<'static>> FromStr for FeatureCollection<T> {
+//     type Err = Error;
+//
+//     fn from_str(s: &str) -> Result<Self, Self::Err> {
+//         serde_json::from_str(s).map_err(Error::InvalidJson)
+//     }
+// }
 
 #[cfg(test)]
 mod tests {
@@ -95,7 +107,8 @@ mod tests {
     #[test]
     fn test_struct_parsing() {
         let geojson_str = include_str!("../tests/fixtures/countries.geojson");
-        let feature_collection: FeatureCollection = geojson_str.parse().unwrap();
+        let feature_collection: FeatureCollection =
+            FeatureCollection::from_str(geojson_str).unwrap();
         assert_eq!(feature_collection.features.len(), 180);
     }
 
