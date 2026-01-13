@@ -2,8 +2,10 @@ mod feature;
 mod geometry;
 
 use serde::{Deserialize, Serialize};
+use std::fmt::Formatter;
 use std::str::FromStr;
 // Re-export public types
+use crate::Error::InvalidJson;
 pub use crate::geometry::{
     Coordinate, Geometry, GeometryCollection, LineString, MultiLineString, MultiPoint,
     MultiPolygon, Point, Polygon,
@@ -38,6 +40,27 @@ impl GeoJsonObject {
 #[derive(Debug)]
 pub enum Error {
     InvalidJson(serde_json::Error),
+    InvalidGeometry,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            InvalidJson(err) => write!(f, "{}", err),
+            // TODO: break down this error case into something more fine grained
+            Error::InvalidGeometry => write!(
+                f,
+                "Invalid geometry. Either the coordinate dimensions didn't match the geometry type or the geometries array was either missing or unexpectedly found."
+            ),
+        }
+    }
+}
+impl std::error::Error for Error {}
+
+impl From<serde_json::Error> for Error {
+    fn from(err: serde_json::Error) -> Self {
+        Error::InvalidJson(err)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

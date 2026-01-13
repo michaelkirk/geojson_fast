@@ -1,10 +1,11 @@
 // use crate::Map;
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use std::ops::Index;
 use tiny_vec::TinyVec;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type")]
 pub enum Geometry {
     Point(Point),
@@ -16,6 +17,17 @@ pub enum Geometry {
     GeometryCollection(GeometryCollection),
 }
 
+impl<'de> Deserialize<'de> for Geometry {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let unparsed_geometry = UnparsedGeometry::deserialize(deserializer)?;
+        unparsed_geometry.try_into().map_err(D::Error::custom)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
 enum Coordinates {
     ZeroDimensional(Coordinate),
     OneDimensional(Vec<Coordinate>),
@@ -23,13 +35,110 @@ enum Coordinates {
     ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
 }
 
+impl<'de> Deserialize<'de> for Coordinates {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw_coordinates = RawCoordinates::deserialize(deserializer)?;
+        match raw_coordinates
+            .dimensions()
+            .expect("TODO: handle empty coordinates")
+        {
+            0 => {
+                let coords = serde_json::from_str::<Coordinate>(&raw_coordinates.0.get())
+                    .map_err(D::Error::custom)?;
+                Ok(Coordinates::ZeroDimensional(coords))
+            }
+            1 => {
+                let coords = serde_json::from_str::<Vec<Coordinate>>(&raw_coordinates.0.get())
+                    .map_err(D::Error::custom)?;
+                Ok(Coordinates::OneDimensional(coords))
+            }
+            2 => {
+                let coords = serde_json::from_str::<Vec<Vec<Coordinate>>>(&raw_coordinates.0.get())
+                    .map_err(D::Error::custom)?;
+                Ok(Coordinates::TwoDimensional(coords))
+            }
+            3 => {
+                let coords =
+                    serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(&raw_coordinates.0.get())
+                        .map_err(D::Error::custom)?;
+                Ok(Coordinates::ThreeDimensional(coords))
+            }
+            _ => Err(D::Error::custom(format!(
+                "Unsupported coordinates dimensions: {:?}",
+                raw_coordinates.dimensions()
+            ))),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UnparsedGeometry<'a> {
-    r#type: String,
-    #[serde(borrow)]
-    coordinates: Option<RawCoordinates<'a>>,
+    r#type: GeometryType,
+    coordinates: Option<Coordinates>,
     #[serde(borrow)]
     geometries: Option<&'a RawValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+enum GeometryType {
+    Point,
+    LineString,
+    Polygon,
+    MultiPoint,
+    MultiLineString,
+    MultiPolygon,
+    GeometryCollection,
+}
+
+impl TryFrom<UnparsedGeometry<'_>> for Geometry {
+    type Error = crate::Error;
+
+    fn try_from(value: UnparsedGeometry) -> Result<Self, Self::Error> {
+        Ok(match value {
+            UnparsedGeometry {
+                r#type: GeometryType::Point,
+                coordinates: Some(Coordinates::ZeroDimensional(coordinates)),
+                geometries: None,
+            } => Geometry::Point(Point { coordinates }),
+            UnparsedGeometry {
+                r#type: GeometryType::LineString,
+                coordinates: Some(Coordinates::OneDimensional(coordinates)),
+                geometries: None,
+            } => Geometry::LineString(LineString { coordinates }),
+            UnparsedGeometry {
+                r#type: GeometryType::Polygon,
+                coordinates: Some(Coordinates::TwoDimensional(coordinates)),
+                geometries: None,
+            } => Geometry::Polygon(Polygon { coordinates }),
+            UnparsedGeometry {
+                r#type: GeometryType::MultiPoint,
+                coordinates: Some(Coordinates::OneDimensional(coordinates)),
+                geometries: None,
+            } => Geometry::MultiPoint(MultiPoint { coordinates }),
+            UnparsedGeometry {
+                r#type: GeometryType::MultiLineString,
+                coordinates: Some(Coordinates::TwoDimensional(coordinates)),
+                geometries: None,
+            } => Geometry::MultiLineString(MultiLineString { coordinates }),
+            UnparsedGeometry {
+                r#type: GeometryType::MultiPolygon,
+                coordinates: Some(Coordinates::ThreeDimensional(coordinates)),
+                geometries: None,
+            } => Geometry::MultiPolygon(MultiPolygon { coordinates }),
+            UnparsedGeometry {
+                r#type: GeometryType::GeometryCollection,
+                coordinates: None,
+                geometries: Some(raw_geometries),
+            } => {
+                let geometries = serde_json::from_str::<Vec<Geometry>>(raw_geometries.get())?;
+                Geometry::GeometryCollection(GeometryCollection { geometries })
+            }
+            _ => return Err(crate::Error::InvalidGeometry),
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,16 +158,10 @@ impl RawCoordinates<'_> {
             if char == '[' {
                 arrays += 1
             } else {
-                println!("After {arrays} arrays, encountered non-brace: {char}");
                 break;
             }
         }
-        if arrays == 0 {
-            debug_assert!(false, "TODO: handle invalid coordinates with no arrays");
-            None
-        } else {
-            Some(arrays - 1)
-        }
+        if arrays == 0 { None } else { Some(arrays - 1) }
     }
 }
 
@@ -379,8 +482,13 @@ mod tests {
             let geometry: UnparsedGeometry =
                 serde_json::from_str(json).expect("Failed to parse Geometry");
 
-            assert_eq!(geometry.r#type, "Point");
-            assert_eq!(geometry.coordinates.unwrap().get(), "[125.6,      10.1]");
+            assert_eq!(geometry.r#type, GeometryType::Point);
+            assert_eq!(
+                geometry.coordinates,
+                Some(Coordinates::ZeroDimensional(Coordinate::from([
+                    125.6, 10.1
+                ])))
+            );
         }
 
         #[test]
@@ -395,15 +503,18 @@ mod tests {
             }
             "#;
 
-            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let geometry: UnparsedGeometry =
+                serde_json::from_str(json).expect("Failed to parse Geometry");
 
-            let Geometry::LineString(line_string) = geometry else {
-                panic!("Expected Coordinates::LineString, got {:?}", geometry);
-            };
-
-            assert_eq!(line_string.coordinates().len(), 2);
-            assert_eq!(line_string[0], [100.0, 0.0]);
-            assert_eq!(line_string[1], [101.0, 1.0]);
+            assert_eq!(geometry.r#type, GeometryType::LineString);
+            let expected = vec![
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
+            ];
+            assert_eq!(
+                geometry.coordinates,
+                Some(Coordinates::OneDimensional(expected))
+            );
         }
     }
 
