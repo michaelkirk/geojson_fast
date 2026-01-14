@@ -1,7 +1,7 @@
 mod feature;
 mod geometry;
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::fmt::Formatter;
 use std::str::FromStr;
 // Re-export public types
@@ -23,7 +23,8 @@ pub struct BBox(
     pub(crate) f64,
 );
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawGeoJsonObject")]
 pub struct GeoJsonObject {
     #[serde(flatten)]
     value: GeoJsonObjectValue,
@@ -76,16 +77,6 @@ pub enum GeoJsonObjectValue {
     MultiLineString(MultiLineString),
     MultiPolygon(MultiPolygon),
     GeometryCollection(GeometryCollection),
-}
-
-impl<'de> Deserialize<'de> for GeoJsonObject {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let raw_geojson_object = RawGeoJsonObject::deserialize(deserializer)?;
-        GeoJsonObject::try_from(raw_geojson_object).map_err(serde::de::Error::custom)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

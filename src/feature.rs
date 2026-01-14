@@ -239,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_geojson_featurecollection() {
+    fn test_serialize_geojson_feature_collection() {
         let feature_collection = FeatureCollection {
             features: vec![
                 Feature {
@@ -256,7 +256,7 @@ mod tests {
                     // foreign_members: None,
                 },
                 Feature {
-                    geometry: Some(Geometry::new_linestring(vec![
+                    geometry: Some(Geometry::new_line_string(vec![
                         [102.0, 0.0],
                         [103.0, 1.0],
                         [104.0, 0.0],
@@ -315,7 +315,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_geojson_featurecollection() {
+    fn test_parse_geojson_feature_collection() {
         let json = r#"
             {
                 "type": "FeatureCollection",
@@ -377,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_geojson_featurecollection_with_bbox() {
+    fn test_parse_geojson_feature_collection_with_bbox() {
         let json = r#"
             {
                 "type": "FeatureCollection",
@@ -401,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_geojson_featurecollection_empty() {
+    fn test_serialize_geojson_feature_collection_empty() {
         let feature_collection = FeatureCollection {
             features: vec![],
             // foreign_members: None,
@@ -417,7 +417,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_geojson_featurecollection_empty() {
+    fn test_parse_geojson_feature_collection_empty() {
         let json = r#"
             {
                 "type": "FeatureCollection",

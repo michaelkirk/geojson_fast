@@ -1,12 +1,11 @@
 use crate::Error;
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::ops::Index;
 use tiny_vec::TinyVec;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "type")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", try_from = "RawGeometry")]
 pub enum Geometry {
     Point(Point),
     LineString(LineString),
@@ -17,80 +16,11 @@ pub enum Geometry {
     GeometryCollection(GeometryCollection),
 }
 
-impl<'de> Deserialize<'de> for Geometry {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let unparsed_geometry = RawGeometry::deserialize(deserializer)?;
-        unparsed_geometry.try_into().map_err(D::Error::custom)
-    }
-}
-
-#[allow(clippy::enum_variant_names)]
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub(crate) enum Coordinates {
-    ZeroDimensional(Coordinate),
-    OneDimensional(Vec<Coordinate>),
-    TwoDimensional(Vec<Vec<Coordinate>>),
-    ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
-}
-
-impl<'de> Deserialize<'de> for Coordinates {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let raw_coordinates = RawCoordinates::deserialize(deserializer)?;
-        raw_coordinates.try_into().map_err(D::Error::custom)
-    }
-}
-
-impl TryFrom<RawCoordinates<'_>> for Coordinates {
-    type Error = Error;
-
-    fn try_from(value: RawCoordinates) -> Result<Self, Self::Error> {
-        let Some(dimensions) = value.dimensions() else {
-            return Err(Error::InvalidGeometry);
-        };
-        Ok(match dimensions {
-            0 => {
-                let coords = serde_json::from_str::<Coordinate>(value.get())?;
-                Coordinates::ZeroDimensional(coords)
-            }
-            1 => {
-                let coords = serde_json::from_str::<Vec<Coordinate>>(value.get())?;
-                Coordinates::OneDimensional(coords)
-            }
-            2 => {
-                let coords = serde_json::from_str::<Vec<Vec<Coordinate>>>(value.get())?;
-                Coordinates::TwoDimensional(coords)
-            }
-            3 => {
-                let coords = serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(value.get())?;
-                Coordinates::ThreeDimensional(coords)
-            }
-            _ => return Err(Error::InvalidGeometry),
-        })
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawGeometry {
     r#type: GeometryType,
     coordinates: Option<Coordinates>,
     geometries: Option<Vec<Geometry>>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-enum GeometryType {
-    Point,
-    LineString,
-    Polygon,
-    MultiPoint,
-    MultiLineString,
-    MultiPolygon,
-    GeometryCollection,
 }
 
 impl TryFrom<RawGeometry> for Geometry {
@@ -133,6 +63,56 @@ impl TryFrom<RawGeometry> for Geometry {
                 coordinates: None,
                 geometries: Some(geometries),
             } => Geometry::GeometryCollection(GeometryCollection { geometries }),
+            _ => return Err(Error::InvalidGeometry),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+enum GeometryType {
+    Point,
+    LineString,
+    Polygon,
+    MultiPoint,
+    MultiLineString,
+    MultiPolygon,
+    GeometryCollection,
+}
+
+#[allow(clippy::enum_variant_names)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged, try_from = "RawCoordinates")]
+pub(crate) enum Coordinates {
+    ZeroDimensional(Coordinate),
+    OneDimensional(Vec<Coordinate>),
+    TwoDimensional(Vec<Vec<Coordinate>>),
+    ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
+}
+
+impl TryFrom<RawCoordinates<'_>> for Coordinates {
+    type Error = Error;
+
+    fn try_from(value: RawCoordinates) -> Result<Self, Self::Error> {
+        let Some(dimensions) = value.dimensions() else {
+            return Err(Error::InvalidGeometry);
+        };
+        Ok(match dimensions {
+            0 => {
+                let coords = serde_json::from_str::<Coordinate>(value.get())?;
+                Coordinates::ZeroDimensional(coords)
+            }
+            1 => {
+                let coords = serde_json::from_str::<Vec<Coordinate>>(value.get())?;
+                Coordinates::OneDimensional(coords)
+            }
+            2 => {
+                let coords = serde_json::from_str::<Vec<Vec<Coordinate>>>(value.get())?;
+                Coordinates::TwoDimensional(coords)
+            }
+            3 => {
+                let coords = serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(value.get())?;
+                Coordinates::ThreeDimensional(coords)
+            }
             _ => return Err(Error::InvalidGeometry),
         })
     }
@@ -418,7 +398,7 @@ impl Geometry {
         Self::Point(Point::new(Coordinate::from(coordinates)))
     }
 
-    pub fn new_linestring(coordinates: Vec<[f64; 2]>) -> Self {
+    pub fn new_line_string(coordinates: Vec<[f64; 2]>) -> Self {
         Self::LineString(LineString::new(
             coordinates.into_iter().map(Coordinate::from).collect(),
         ))
@@ -433,13 +413,13 @@ impl Geometry {
         ))
     }
 
-    pub fn new_multipoint(coordinates: Vec<[f64; 2]>) -> Self {
+    pub fn new_multi_point(coordinates: Vec<[f64; 2]>) -> Self {
         Self::MultiPoint(MultiPoint::new(
             coordinates.into_iter().map(Coordinate::from).collect(),
         ))
     }
 
-    pub fn new_multilinestring(coordinates: Vec<Vec<[f64; 2]>>) -> Self {
+    pub fn new_multi_line_string(coordinates: Vec<Vec<[f64; 2]>>) -> Self {
         Self::MultiLineString(MultiLineString::new(
             coordinates
                 .into_iter()
@@ -496,7 +476,7 @@ mod tests {
         }
 
         #[test]
-        fn test_parse_geojson_linestring() {
+        fn test_parse_geojson_line_string() {
             let json = r#"
             {
                 "type": "LineString",
@@ -574,7 +554,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_geojson_linestring() {
+    fn test_serialize_geojson_line_string() {
         let expected = serde_json::json!({
             "type": "LineString",
             "coordinates": [
@@ -592,7 +572,7 @@ mod tests {
         assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
     #[test]
-    fn test_parse_geojson_linestring() {
+    fn test_parse_geojson_line_string() {
         let json = r#"
             {
                 "type": "LineString",
@@ -656,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_geojson_multipoint() {
+    fn test_serialize_geojson_multi_point() {
         let expected = serde_json::json!({
             "type": "MultiPoint",
             "coordinates": [
@@ -677,7 +657,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_geojson_multipoint() {
+    fn test_parse_geojson_multi_point() {
         let json = r#"
             {
                 "type": "MultiPoint",
@@ -702,7 +682,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_geojson_multilinestring() {
+    fn test_serialize_geojson_multi_line_string() {
         let expected = serde_json::json!({
             "type": "MultiLineString",
             "coordinates": [
@@ -727,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_geojson_multilinestring() {
+    fn test_parse_geojson_multi_line_string() {
         let json = r#"
             {
                 "type": "MultiLineString",
@@ -831,7 +811,7 @@ mod tests {
         });
         let geom_collection = GeometryCollection::new(vec![
             Geometry::new_point([100.0, 0.0]),
-            Geometry::new_linestring(vec![[101.0, 0.0], [102.0, 1.0]]),
+            Geometry::new_line_string(vec![[101.0, 0.0], [102.0, 1.0]]),
         ]);
         assert_eq!(serde_json::to_value(&geom_collection).unwrap(), expected);
 
