@@ -215,113 +215,35 @@ impl RawCoordinates<'_> {
     }
 }
 
-// DFA states for parsing a coordinate "[num, num]"
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum CoordState {
-    Start,           // Expecting '[' or whitespace
-    BeforeFirstNum,  // After '[', expecting first number or whitespace
-    InFirstNum,      // Consuming first number
-    AfterFirstNum,   // After first number, expecting ',' or whitespace
-    BeforeSecondNum, // After ',', expecting second number or whitespace
-    InSecondNum,     // Consuming second number
-    AfterSecondNum,  // After second number, expecting ']' or whitespace
-    Done,            // Successfully parsed
-}
-
-// Parse a single coordinate from input like "[125.6, 10.1]" using a DFA
-// Advances the input pointer past the consumed coordinate
+// Parse a single coordinate from a string like "[125.6, 10.1]"
+// Parse a single coordinate from input like "[125.6, 10.1]" and advance the input pointer
 fn parse_coordinate(input: &mut &str) -> Result<Coordinate, crate::Error> {
-    let bytes = input.as_bytes();
-    let mut state = CoordState::Start;
-    let mut pos = 0;
+    *input = input.trim_start();
 
-    // Track number boundaries
-    let mut first_num_start = 0;
-    let mut first_num_end = 0;
-    let mut second_num_start = 0;
-    let mut second_num_end = 0;
+    // Expect opening bracket
+    debug_assert!(input.starts_with('['), "TODO: handle invalid coords");
+    *input = &input[1..];
 
-    while pos < bytes.len() && state != CoordState::Done {
-        let b = bytes[pos];
+    // Parse x coordinate
+    *input = input.trim_start();
+    let comma_or_bracket = input.find(|c| c == ',' || c == ']').expect("TODO: handle invalid coords");
+    let x = f64::from_str(&input[..comma_or_bracket].trim()).map_err(|_| crate::Error::InvalidGeometry)?;
+    *input = &input[comma_or_bracket..];
 
-        state = match (state, b) {
-            // Start: skip whitespace, expect '['
-            (CoordState::Start, b' ' | b'\t' | b'\n' | b'\r') => CoordState::Start,
-            (CoordState::Start, b'[') => CoordState::BeforeFirstNum,
+    // Expect comma
+    *input = input.trim_start();
+    debug_assert!(input.starts_with(','), "TODO: handle invalid coords");
+    *input = &input[1..];
 
-            // BeforeFirstNum: skip whitespace, then start number
-            (CoordState::BeforeFirstNum, b' ' | b'\t' | b'\n' | b'\r') => {
-                CoordState::BeforeFirstNum
-            }
-            (CoordState::BeforeFirstNum, b'-' | b'0'..=b'9') => {
-                first_num_start = pos;
-                CoordState::InFirstNum
-            }
+    // Parse y coordinate
+    *input = input.trim_start();
+    let bracket = input.find(']').expect("TODO: handle invalid coords");
+    let y = f64::from_str(&input[..bracket].trim()).map_err(|_| crate::Error::InvalidGeometry)?;
+    *input = &input[bracket..];
 
-            // InFirstNum: consume number chars (digits, '.', 'e', 'E', '+', '-')
-            (CoordState::InFirstNum, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-') => {
-                CoordState::InFirstNum
-            }
-            (CoordState::InFirstNum, b' ' | b'\t' | b'\n' | b'\r') => {
-                first_num_end = pos;
-                CoordState::AfterFirstNum
-            }
-            (CoordState::InFirstNum, b',') => {
-                first_num_end = pos;
-                CoordState::BeforeSecondNum
-            }
-
-            // AfterFirstNum: skip whitespace, expect ','
-            (CoordState::AfterFirstNum, b' ' | b'\t' | b'\n' | b'\r') => CoordState::AfterFirstNum,
-            (CoordState::AfterFirstNum, b',') => CoordState::BeforeSecondNum,
-
-            // BeforeSecondNum: skip whitespace, then start number
-            (CoordState::BeforeSecondNum, b' ' | b'\t' | b'\n' | b'\r') => {
-                CoordState::BeforeSecondNum
-            }
-            (CoordState::BeforeSecondNum, b'-' | b'0'..=b'9') => {
-                second_num_start = pos;
-                CoordState::InSecondNum
-            }
-
-            // InSecondNum: consume number chars
-            (CoordState::InSecondNum, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-') => {
-                CoordState::InSecondNum
-            }
-            (CoordState::InSecondNum, b' ' | b'\t' | b'\n' | b'\r') => {
-                second_num_end = pos;
-                CoordState::AfterSecondNum
-            }
-            (CoordState::InSecondNum, b']') => {
-                second_num_end = pos;
-                CoordState::Done
-            }
-
-            // AfterSecondNum: skip whitespace, expect ']'
-            (CoordState::AfterSecondNum, b' ' | b'\t' | b'\n' | b'\r') => {
-                CoordState::AfterSecondNum
-            }
-            (CoordState::AfterSecondNum, b']') => CoordState::Done,
-
-            _ => return Err(crate::Error::InvalidGeometry),
-        };
-
-        pos += 1;
-    }
-
-    if state != CoordState::Done {
-        return Err(crate::Error::InvalidGeometry);
-    }
-
-    // Parse the extracted number strings
-    let first_num_str = &input[first_num_start..first_num_end];
-    let second_num_str = &input[second_num_start..second_num_end];
-
-    let x = f64::from_str(first_num_str).map_err(|_| crate::Error::InvalidGeometry)?;
-    let y = f64::from_str(second_num_str).map_err(|_| crate::Error::InvalidGeometry)?;
-
-    // Advance input past the consumed coordinate
-    *input = &input[pos..];
+    // Expect closing bracket
+    debug_assert!(input.starts_with(']'), "TODO: handle invalid coords");
+    *input = &input[1..];
 
     Ok(Coordinate(TinyVec::from([x, y])))
 }
