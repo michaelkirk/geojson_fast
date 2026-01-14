@@ -265,6 +265,7 @@ impl Coordinate {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct Point {
     coordinates: Coordinate,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -292,6 +293,7 @@ impl Point {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct LineString {
     coordinates: Vec<Coordinate>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -306,6 +308,7 @@ impl Index<usize> for LineString {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct Polygon {
     coordinates: Vec<Vec<Coordinate>>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -320,6 +323,7 @@ impl Index<usize> for Polygon {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct MultiPoint {
     coordinates: Vec<Coordinate>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -334,6 +338,7 @@ impl Index<usize> for MultiPoint {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct MultiLineString {
     coordinates: Vec<Vec<Coordinate>>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -348,6 +353,7 @@ impl Index<usize> for MultiLineString {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct MultiPolygon {
     coordinates: Vec<Vec<Vec<Coordinate>>>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -362,6 +368,7 @@ impl Index<usize> for MultiPolygon {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
 pub struct GeometryCollection {
     geometries: Vec<Geometry>,
     // #[serde(flatten, skip_serializing_if = "Option::is_none")]
@@ -584,15 +591,15 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_point() {
-        let geometry = Geometry::new_point([125.6, 10.1]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "Point",
             "coordinates": [125.6, 10.1]
         });
+        let point = Point::new(Coordinate::from([125.6, 10.1]));
+        assert_eq!(serde_json::to_value(&point).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::Point(point);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
 
     #[test]
@@ -615,9 +622,6 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_linestring() {
-        let geometry = Geometry::new_linestring(vec![[100.0, 0.0], [101.0, 1.0]]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "LineString",
             "coordinates": [
@@ -625,8 +629,14 @@ mod tests {
                 [101.0, 1.0]
             ]
         });
+        let line_string = LineString::new(vec![
+            Coordinate::from([100.0, 0.0]),
+            Coordinate::from([101.0, 1.0]),
+        ]);
+        assert_eq!(serde_json::to_value(&line_string).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::LineString(line_string);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
     #[test]
     fn test_parse_geojson_linestring() {
@@ -653,23 +663,23 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_polygon() {
-        let geometry = Geometry::new_polygon(vec![vec![
-            [100.0, 0.0],
-            [101.0, 0.0],
-            [101.0, 1.0],
-            [100.0, 1.0],
-            [100.0, 0.0],
-        ]]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "Polygon",
             "coordinates": [
                 [[100.0, 0.0], [101.0, 0.0], [101.0, 1.0], [100.0, 1.0], [100.0, 0.0]]
             ]
         });
+        let polygon = Polygon::new(vec![vec![
+            Coordinate::from([100.0, 0.0]),
+            Coordinate::from([101.0, 0.0]),
+            Coordinate::from([101.0, 1.0]),
+            Coordinate::from([100.0, 1.0]),
+            Coordinate::from([100.0, 0.0]),
+        ]]);
+        assert_eq!(serde_json::to_value(&polygon).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::Polygon(polygon);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
 
     #[test]
@@ -694,9 +704,6 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_multipoint() {
-        let geometry = Geometry::new_multipoint(vec![[100.0, 0.0], [101.0, 1.0], [102.0, 2.0]]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "MultiPoint",
             "coordinates": [
@@ -705,8 +712,15 @@ mod tests {
                 [102.0, 2.0]
             ]
         });
+        let multi_point = MultiPoint::new(vec![
+            Coordinate::from([100.0, 0.0]),
+            Coordinate::from([101.0, 1.0]),
+            Coordinate::from([102.0, 2.0]),
+        ]);
+        assert_eq!(serde_json::to_value(&multi_point).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::MultiPoint(multi_point);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
 
     #[test]
@@ -736,12 +750,6 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_multilinestring() {
-        let geometry = Geometry::new_multilinestring(vec![
-            vec![[100.0, 0.0], [101.0, 1.0]],
-            vec![[102.0, 2.0], [103.0, 3.0]],
-        ]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "MultiLineString",
             "coordinates": [
@@ -749,8 +757,20 @@ mod tests {
                 [[102.0, 2.0], [103.0, 3.0]]
             ]
         });
+        let multi_line_string = MultiLineString::new(vec![
+            vec![
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
+            ],
+            vec![
+                Coordinate::from([102.0, 2.0]),
+                Coordinate::from([103.0, 3.0]),
+            ],
+        ]);
+        assert_eq!(serde_json::to_value(&multi_line_string).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::MultiLineString(multi_line_string);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
 
     #[test]
@@ -785,24 +805,6 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_multipolygon() {
-        let geometry = Geometry::new_multipolygon(vec![
-            vec![vec![
-                [102.0, 2.0],
-                [103.0, 2.0],
-                [103.0, 3.0],
-                [102.0, 3.0],
-                [102.0, 2.0],
-            ]],
-            vec![vec![
-                [100.0, 0.0],
-                [101.0, 0.0],
-                [101.0, 1.0],
-                [100.0, 1.0],
-                [100.0, 0.0],
-            ]],
-        ]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "MultiPolygon",
             "coordinates": [
@@ -810,8 +812,26 @@ mod tests {
                 [[[100.0, 0.0], [101.0, 0.0], [101.0, 1.0], [100.0, 1.0], [100.0, 0.0]]]
             ]
         });
+        let multi_polygon = MultiPolygon::new(vec![
+            vec![vec![
+                Coordinate::from([102.0, 2.0]),
+                Coordinate::from([103.0, 2.0]),
+                Coordinate::from([103.0, 3.0]),
+                Coordinate::from([102.0, 3.0]),
+                Coordinate::from([102.0, 2.0]),
+            ]],
+            vec![vec![
+                Coordinate::from([100.0, 0.0]),
+                Coordinate::from([101.0, 0.0]),
+                Coordinate::from([101.0, 1.0]),
+                Coordinate::from([100.0, 1.0]),
+                Coordinate::from([100.0, 0.0]),
+            ]],
+        ]);
+        assert_eq!(serde_json::to_value(&multi_polygon).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::MultiPolygon(multi_polygon);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
 
     #[test]
@@ -843,12 +863,6 @@ mod tests {
 
     #[test]
     fn test_serialize_geojson_geometrycollection() {
-        let geometry = Geometry::new_geometrycollection(vec![
-            Geometry::new_point([100.0, 0.0]),
-            Geometry::new_linestring(vec![[101.0, 0.0], [102.0, 1.0]]),
-        ]);
-
-        let json = serde_json::to_value(&geometry).unwrap();
         let expected = serde_json::json!({
             "type": "GeometryCollection",
             "geometries": [
@@ -862,8 +876,14 @@ mod tests {
                 }
             ]
         });
+        let geom_collection = GeometryCollection::new(vec![
+            Geometry::new_point([100.0, 0.0]),
+            Geometry::new_linestring(vec![[101.0, 0.0], [102.0, 1.0]]),
+        ]);
+        assert_eq!(serde_json::to_value(&geom_collection).unwrap(), expected);
 
-        assert_eq!(json, expected);
+        let geometry = Geometry::GeometryCollection(geom_collection);
+        assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
     }
 
     #[test]
