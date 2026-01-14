@@ -1,7 +1,7 @@
-use serde::de::{Error, MapAccess, Visitor};
+use crate::Error;
+use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
-use std::fmt::Formatter;
 use std::ops::Index;
 use tiny_vec::TinyVec;
 
@@ -47,11 +47,11 @@ impl<'de> Deserialize<'de> for Coordinates {
 }
 
 impl TryFrom<RawCoordinates<'_>> for Coordinates {
-    type Error = crate::Error;
+    type Error = Error;
 
     fn try_from(value: RawCoordinates) -> Result<Self, Self::Error> {
         let Some(dimensions) = value.dimensions() else {
-            return Err(crate::Error::InvalidGeometry);
+            return Err(Error::InvalidGeometry);
         };
         Ok(match dimensions {
             0 => {
@@ -70,7 +70,7 @@ impl TryFrom<RawCoordinates<'_>> for Coordinates {
                 let coords = serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(value.get())?;
                 Coordinates::ThreeDimensional(coords)
             }
-            _ => return Err(crate::Error::InvalidGeometry),
+            _ => return Err(Error::InvalidGeometry),
         })
     }
 }
@@ -94,7 +94,7 @@ enum GeometryType {
 }
 
 impl TryFrom<RawGeometry> for Geometry {
-    type Error = crate::Error;
+    type Error = Error;
 
     fn try_from(value: RawGeometry) -> Result<Self, Self::Error> {
         Ok(match value {
@@ -133,7 +133,7 @@ impl TryFrom<RawGeometry> for Geometry {
                 coordinates: None,
                 geometries: Some(geometries),
             } => Geometry::GeometryCollection(GeometryCollection { geometries }),
-            _ => return Err(crate::Error::InvalidGeometry),
+            _ => return Err(Error::InvalidGeometry),
         })
     }
 }

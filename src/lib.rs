@@ -1,7 +1,6 @@
 mod feature;
 mod geometry;
 
-use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt::Formatter;
 use std::str::FromStr;
