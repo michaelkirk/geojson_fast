@@ -1,6 +1,7 @@
 mod feature;
 mod geometry;
 
+use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt::Formatter;
 use std::str::FromStr;
@@ -101,7 +102,7 @@ enum GeoJsonObjectType {
     GeometryCollection,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 struct RawGeoJsonObject {
     r#type: GeoJsonObjectType,
 
@@ -121,6 +122,74 @@ struct RawGeoJsonObject {
     id: Option<FeatureId>,
     geometry: Option<Geometry>,
     properties: Option<Map>,
+}
+
+impl<'de> Deserialize<'de> for RawGeoJsonObject {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct GeoJsonVisitor;
+        impl<'de> Visitor<'de> for GeoJsonVisitor {
+            type Value = RawGeoJsonObject;
+
+            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
+                todo!()
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut r#type: Option<GeoJsonObjectType> = None;
+                let mut bbox: Option<BBox> = None;
+
+                // non-collection Geometry
+                let mut coordinates: Option<Coordinates> = None;
+
+                // GeometryCollection
+                let mut geometries: Option<Vec<Geometry>> = None;
+
+                // FeatureCollection
+                let mut features: Option<Vec<Feature>> = None;
+
+                // Feature
+                let mut id: Option<FeatureId> = None;
+                let mut geometry: Option<Geometry> = None;
+                let mut properties: Option<Map> = None;
+
+                while let Some(next_key) = map.next_key()? {
+                    match next_key {
+                        "type" => r#type = Some(map.next_value()?),
+                        "bbox" => bbox = Some(map.next_value()?),
+                        "coordinates" => coordinates = Some(map.next_value()?),
+                        "geometries" => geometries = Some(map.next_value()?),
+                        "features" => features = Some(map.next_value()?),
+                        "id" => id = Some(map.next_value()?),
+                        "geometry" => geometry = Some(map.next_value()?),
+                        "properties" => properties = Some(map.next_value()?),
+                        _ => todo!("foreign members"),
+                    }
+                }
+                let Some(r#type) = r#type else {
+                    todo!("Type is required");
+                };
+
+                Ok(RawGeoJsonObject {
+                    r#type,
+                    bbox,
+                    coordinates,
+                    geometries,
+                    features,
+                    id,
+                    geometry,
+                    properties,
+                })
+            }
+        }
+
+        Ok(deserializer.deserialize_map(GeoJsonVisitor)?)
+    }
 }
 
 impl TryFrom<RawGeoJsonObject> for GeoJsonObject {

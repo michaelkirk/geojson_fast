@@ -1,6 +1,7 @@
-use serde::de::Error;
+use serde::de::{Error, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
+use std::fmt::Formatter;
 use std::ops::Index;
 use tiny_vec::TinyVec;
 
@@ -72,11 +73,59 @@ impl<'de> Deserialize<'de> for Coordinates {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct RawGeometry {
     r#type: GeometryType,
     coordinates: Option<Coordinates>,
     geometries: Option<Vec<Geometry>>,
+}
+
+impl<'de> Deserialize<'de> for RawGeometry {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct RawGeometryVisitor;
+        impl<'de> Visitor<'de> for RawGeometryVisitor {
+            type Value = RawGeometry;
+
+            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
+                todo!()
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut r#type: Option<GeometryType> = None;
+                // non-collection Geometry
+                let mut coordinates: Option<Coordinates> = None;
+
+                // GeometryCollection
+                let mut geometries: Option<Vec<Geometry>> = None;
+
+                while let Some(next_key) = map.next_key()? {
+                    match next_key {
+                        "type" => r#type = Some(map.next_value()?),
+                        "coordinates" => coordinates = Some(map.next_value()?),
+                        "geometries" => geometries = Some(map.next_value()?),
+                        _ => todo!("foreign members"),
+                    }
+                }
+                let Some(r#type) = r#type else {
+                    todo!("Type is required");
+                };
+
+                Ok(RawGeometry {
+                    r#type,
+                    coordinates,
+                    geometries,
+                })
+            }
+        }
+
+        Ok(deserializer.deserialize_map(RawGeometryVisitor)?)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
