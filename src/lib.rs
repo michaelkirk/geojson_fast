@@ -133,7 +133,7 @@ impl<'de> Deserialize<'de> for RawGeoJsonObject {
         impl<'de> Visitor<'de> for GeoJsonVisitor {
             type Value = RawGeoJsonObject;
 
-            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
+            fn expecting(&self, _formatter: &mut Formatter) -> std::fmt::Result {
                 todo!()
             }
 
@@ -188,7 +188,7 @@ impl<'de> Deserialize<'de> for RawGeoJsonObject {
             }
         }
 
-        Ok(deserializer.deserialize_map(GeoJsonVisitor)?)
+        deserializer.deserialize_map(GeoJsonVisitor)
     }
 }
 

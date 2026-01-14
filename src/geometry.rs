@@ -27,6 +27,7 @@ impl<'de> Deserialize<'de> for Geometry {
     }
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) enum Coordinates {
     ZeroDimensional(Coordinate),
@@ -89,7 +90,7 @@ impl<'de> Deserialize<'de> for RawGeometry {
         impl<'de> Visitor<'de> for RawGeometryVisitor {
             type Value = RawGeometry;
 
-            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
+            fn expecting(&self, _formatter: &mut Formatter) -> std::fmt::Result {
                 todo!()
             }
 
@@ -124,7 +125,7 @@ impl<'de> Deserialize<'de> for RawGeometry {
             }
         }
 
-        Ok(deserializer.deserialize_map(RawGeometryVisitor)?)
+        deserializer.deserialize_map(RawGeometryVisitor)
     }
 }
 
