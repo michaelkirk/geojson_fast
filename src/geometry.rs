@@ -36,6 +36,16 @@ pub(crate) enum Coordinates {
     ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
 }
 
+impl<'de> Deserialize<'de> for Coordinates {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw_coordinates = RawCoordinates::deserialize(deserializer)?;
+        raw_coordinates.try_into().map_err(D::Error::custom)
+    }
+}
+
 impl TryFrom<RawCoordinates<'_>> for Coordinates {
     type Error = crate::Error;
 
@@ -64,69 +74,12 @@ impl TryFrom<RawCoordinates<'_>> for Coordinates {
         })
     }
 }
-impl<'de> Deserialize<'de> for Coordinates {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let raw_coordinates = RawCoordinates::deserialize(deserializer)?;
-        raw_coordinates.try_into().map_err(D::Error::custom)
-    }
-}
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawGeometry {
     r#type: GeometryType,
     coordinates: Option<Coordinates>,
     geometries: Option<Vec<Geometry>>,
-}
-
-impl<'de> Deserialize<'de> for RawGeometry {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct RawGeometryVisitor;
-        impl<'de> Visitor<'de> for RawGeometryVisitor {
-            type Value = RawGeometry;
-
-            fn expecting(&self, _formatter: &mut Formatter) -> std::fmt::Result {
-                todo!()
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: MapAccess<'de>,
-            {
-                let mut r#type: Option<GeometryType> = None;
-                // non-collection Geometry
-                let mut coordinates: Option<Coordinates> = None;
-
-                // GeometryCollection
-                let mut geometries: Option<Vec<Geometry>> = None;
-
-                while let Some(next_key) = map.next_key()? {
-                    match next_key {
-                        "type" => r#type = Some(map.next_value()?),
-                        "coordinates" => coordinates = Some(map.next_value()?),
-                        "geometries" => geometries = Some(map.next_value()?),
-                        _ => todo!("foreign members"),
-                    }
-                }
-                let Some(r#type) = r#type else {
-                    todo!("Type is required");
-                };
-
-                Ok(RawGeometry {
-                    r#type,
-                    coordinates,
-                    geometries,
-                })
-            }
-        }
-
-        deserializer.deserialize_map(RawGeometryVisitor)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
