@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use std::fmt::Formatter;
 use std::ops::Index;
+use std::str::FromStr;
 use tiny_vec::TinyVec;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,21 +44,26 @@ impl TryFrom<RawCoordinates<'_>> for Coordinates {
         let Some(dimensions) = value.dimensions() else {
             return Err(crate::Error::InvalidGeometry);
         };
+
         Ok(match dimensions {
             0 => {
-                let coords = serde_json::from_str::<Coordinate>(value.get())?;
+                let mut input = value.get();
+                let coords = parse_coordinate(&mut input)?;
                 Coordinates::ZeroDimensional(coords)
             }
             1 => {
-                let coords = serde_json::from_str::<Vec<Coordinate>>(value.get())?;
+                let mut input = value.get();
+                let coords = parse_1d_coordinates(&mut input)?;
                 Coordinates::OneDimensional(coords)
             }
             2 => {
-                let coords = serde_json::from_str::<Vec<Vec<Coordinate>>>(value.get())?;
+                let mut input = value.get();
+                let coords = parse_2d_coordinates(&mut input)?;
                 Coordinates::TwoDimensional(coords)
             }
             3 => {
-                let coords = serde_json::from_str::<Vec<Vec<Vec<Coordinate>>>>(value.get())?;
+                let mut input = value.get();
+                let coords = parse_3d_coordinates(&mut input)?;
                 Coordinates::ThreeDimensional(coords)
             }
             _ => return Err(crate::Error::InvalidGeometry),
@@ -207,6 +213,108 @@ impl RawCoordinates<'_> {
         }
         if arrays == 0 { None } else { Some(arrays - 1) }
     }
+}
+
+// Parse a single coordinate from a string like "[125.6, 10.1]"
+// Parse a single coordinate from input like "[125.6, 10.1]" and advance the input pointer
+fn parse_coordinate(input: &mut &str) -> Result<Coordinate, crate::Error> {
+    *input = input.trim_start();
+
+    // Expect opening bracket
+    debug_assert!(input.starts_with('['), "TODO: handle invalid coords");
+    *input = &input[1..];
+
+    // Parse x coordinate
+    *input = input.trim_start();
+    let comma_or_bracket = input.find(|c| c == ',' || c == ']').expect("TODO: handle invalid coords");
+    let x = f64::from_str(&input[..comma_or_bracket].trim()).map_err(|_| crate::Error::InvalidGeometry)?;
+    *input = &input[comma_or_bracket..];
+
+    // Expect comma
+    *input = input.trim_start();
+    debug_assert!(input.starts_with(','), "TODO: handle invalid coords");
+    *input = &input[1..];
+
+    // Parse y coordinate
+    *input = input.trim_start();
+    let bracket = input.find(']').expect("TODO: handle invalid coords");
+    let y = f64::from_str(&input[..bracket].trim()).map_err(|_| crate::Error::InvalidGeometry)?;
+    *input = &input[bracket..];
+
+    // Expect closing bracket
+    debug_assert!(input.starts_with(']'), "TODO: handle invalid coords");
+    *input = &input[1..];
+
+    Ok(Coordinate(TinyVec::from([x, y])))
+}
+
+// Parse 1D coordinates like [[x1,y1],[x2,y2],...]
+fn parse_1d_coordinates(input: &mut &str) -> Result<Vec<Coordinate>, crate::Error> {
+    *input = input.trim_start();
+    debug_assert!(input.starts_with('['), "TODO: handle invalid coords");
+    *input = &input[1..]; // Remove opening bracket
+
+    let mut coords = Vec::new();
+    loop {
+        coords.push(parse_coordinate(input)?);
+
+        *input = input.trim_start();
+        if input.starts_with(',') {
+            *input = &input[1..]; // Skip comma, continue to next coordinate
+        } else if input.starts_with(']') {
+            *input = &input[1..]; // Remove closing bracket
+            break;
+        } else {
+            panic!("TODO: handle invalid coords");
+        }
+    }
+    Ok(coords)
+}
+
+// Parse 2D coordinates like [[[x1,y1],[x2,y2]],[[x3,y3],[x4,y4]],...]
+fn parse_2d_coordinates(input: &mut &str) -> Result<Vec<Vec<Coordinate>>, crate::Error> {
+    *input = input.trim_start();
+    debug_assert!(input.starts_with('['), "TODO: handle invalid coords");
+    *input = &input[1..]; // Remove opening bracket
+
+    let mut coords = Vec::new();
+    loop {
+        coords.push(parse_1d_coordinates(input)?);
+
+        *input = input.trim_start();
+        if input.starts_with(',') {
+            *input = &input[1..]; // Skip comma, continue to next 1D array
+        } else if input.starts_with(']') {
+            *input = &input[1..]; // Remove closing bracket
+            break;
+        } else {
+            panic!("TODO: handle invalid coords");
+        }
+    }
+    Ok(coords)
+}
+
+// Parse 3D coordinates like [[[[x1,y1],[x2,y2]],[[x3,y3],[x4,y4]]],[...],...]
+fn parse_3d_coordinates(input: &mut &str) -> Result<Vec<Vec<Vec<Coordinate>>>, crate::Error> {
+    *input = input.trim_start();
+    debug_assert!(input.starts_with('['), "TODO: handle invalid coords");
+    *input = &input[1..]; // Remove opening bracket
+
+    let mut coords = Vec::new();
+    loop {
+        coords.push(parse_2d_coordinates(input)?);
+
+        *input = input.trim_start();
+        if input.starts_with(',') {
+            *input = &input[1..]; // Skip comma, continue to next 2D array
+        } else if input.starts_with(']') {
+            *input = &input[1..]; // Remove closing bracket
+            break;
+        } else {
+            panic!("TODO: handle invalid coords");
+        }
+    }
+    Ok(coords)
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
