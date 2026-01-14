@@ -126,7 +126,7 @@ impl RawCoordinates<'_> {
         self.0.get()
     }
 
-    fn dimensions(&self) -> Option<usize> {
+    fn dimensions(&self) -> Option<u8> {
         let mut arrays = 0;
         for char in self.0.get().chars() {
             if char.is_whitespace() {
