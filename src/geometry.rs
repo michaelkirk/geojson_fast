@@ -1,5 +1,5 @@
 use crate::Error;
-use serde::de::{DeserializeSeed, Error as DeError, SeqAccess, Visitor};
+use serde::de::{SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt::Formatter;
 use std::ops::Index;
@@ -119,146 +119,92 @@ impl<'de> Deserialize<'de> for Coordinates {
     where
         D: Deserializer<'de>,
     {
-        struct NestedSeed<'a>(&'a mut CoordinateVisitor);
+        enum CoordsElement {
+            Float(f64),
+            Coords(Coordinates),
+        }
 
-        impl<'a, 'de> DeserializeSeed<'de> for NestedSeed<'a> {
-            type Value = ();
-
-            fn deserialize<D>(self, deserializer: D) -> Result<(), D::Error>
+        impl<'de> Deserialize<'de> for CoordsElement {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
             where
                 D: Deserializer<'de>,
             {
-                deserializer.deserialize_any(self.0)
-            }
-        }
-
-        #[derive(Debug, Default)]
-        struct CoordinateVisitor {
-            depth: u8,
-            next_coordinate: TinyVec<f64, 2>,
-            wip_coordinates: Option<Coordinates>,
-        }
-
-        impl<'a> Visitor<'a> for &mut CoordinateVisitor {
-            type Value = ();
-
-            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
-                formatter.write_str("a coordinate sequence")
-            }
-
-            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                self.next_coordinate.push(v as f64);
-                Ok(())
-            }
-
-            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                self.next_coordinate.push(v as f64);
-                Ok(())
-            }
-
-            fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
-            where
-                E: serde::de::Error,
-            {
-                self.next_coordinate.push(v);
-                Ok(())
-            }
-
-            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-            where
-                A: SeqAccess<'a>,
-            {
-                self.depth += 1;
-                let current_depth = self.depth;
-
-                // Once dimensionality is known, push containers for new rings/polygons
-                match (current_depth, &mut self.wip_coordinates) {
-                    // Depth 2 in TwoDimensional = starting a new ring
-                    (2, Some(Coordinates::TwoDimensional(rings))) => {
-                        rings.push(vec![]);
+                struct CoordsElementVisitor;
+                impl<'de> Visitor<'de> for CoordsElementVisitor {
+                    type Value = CoordsElement;
+                    fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
+                        formatter.write_str("a coordinates element")
                     }
-                    // Depth 2 in ThreeDimensional = starting a new polygon
-                    (2, Some(Coordinates::ThreeDimensional(polygons))) => {
-                        polygons.push(vec![]);
+                    fn visit_f64<E>(self, value: f64) -> Result<CoordsElement, E> {
+                        Ok(CoordsElement::Float(value))
                     }
-                    // Depth 3 in ThreeDimensional = starting a new ring in current polygon
-                    (3, Some(Coordinates::ThreeDimensional(polygons))) => {
-                        polygons
-                            .last_mut()
-                            .expect("polygon should exist")
-                            .push(vec![]);
+                    fn visit_i64<E>(self, value: i64) -> Result<CoordsElement, E> {
+                        Ok(CoordsElement::Float(value as f64))
                     }
-                    _ => {}
+                    fn visit_u64<E>(self, value: u64) -> Result<CoordsElement, E> {
+                        Ok(CoordsElement::Float(value as f64))
+                    }
+                    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+                    where
+                        A: SeqAccess<'de>,
+                    {
+                        match seq.next_element::<CoordsElement>()? {
+                            None => Ok(CoordsElement::Coords(Coordinates::OneDimensional(vec![]))),
+                            Some(CoordsElement::Float(first)) => {
+                                let mut floats = TinyVec::<f64, 2>::new();
+                                floats.push(first);
+                                while let Some(next) = seq.next_element::<f64>()? {
+                                    floats.push(next);
+                                }
+                                Ok(CoordsElement::Coords(Coordinates::ZeroDimensional(
+                                    Coordinate::from(floats),
+                                )))
+                            }
+                            Some(CoordsElement::Coords(coords)) => match coords {
+                                Coordinates::ZeroDimensional(first) => {
+                                    let mut coordinates_1d = vec![first];
+                                    while let Some(next) = seq.next_element::<Coordinate>()? {
+                                        coordinates_1d.push(next);
+                                    }
+                                    Ok(CoordsElement::Coords(Coordinates::OneDimensional(
+                                        coordinates_1d,
+                                    )))
+                                }
+                                Coordinates::OneDimensional(first) => {
+                                    let mut coordinates_2d = vec![first];
+                                    while let Some(next) = seq.next_element::<Vec<Coordinate>>()? {
+                                        coordinates_2d.push(next);
+                                    }
+                                    Ok(CoordsElement::Coords(Coordinates::TwoDimensional(
+                                        coordinates_2d,
+                                    )))
+                                }
+                                Coordinates::TwoDimensional(first) => {
+                                    let mut coordinates_3d = vec![first];
+                                    while let Some(next) =
+                                        seq.next_element::<Vec<Vec<Coordinate>>>()?
+                                    {
+                                        coordinates_3d.push(next);
+                                    }
+                                    Ok(CoordsElement::Coords(Coordinates::ThreeDimensional(
+                                        coordinates_3d,
+                                    )))
+                                }
+                                Coordinates::ThreeDimensional(_) => {
+                                    todo!("handle too many dimensions")
+                                }
+                            },
+                        }
+                    }
                 }
-
-                // Process all child elements
-                while seq.next_element_seed(NestedSeed(self))?.is_some() {}
-
-                // If we collected floats, store the coordinate
-                if !self.next_coordinate.is_empty() {
-                    let coordinate = Coordinate::from(std::mem::take(&mut self.next_coordinate));
-
-                    match (current_depth, &mut self.wip_coordinates) {
-                        // Depth 1 = Point
-                        (1, None) => {
-                            self.wip_coordinates = Some(Coordinates::ZeroDimensional(coordinate));
-                        }
-                        // Depth 2 = LineString/MultiPoint
-                        (2, None) => {
-                            self.wip_coordinates =
-                                Some(Coordinates::OneDimensional(vec![coordinate]));
-                        }
-                        (2, Some(Coordinates::OneDimensional(coords))) => {
-                            coords.push(coordinate);
-                        }
-                        // Depth 3 = Polygon/MultiLineString
-                        (3, None) => {
-                            self.wip_coordinates =
-                                Some(Coordinates::TwoDimensional(vec![vec![coordinate]]));
-                        }
-                        (3, Some(Coordinates::TwoDimensional(rings))) => {
-                            rings
-                                .last_mut()
-                                .expect("ring should exist")
-                                .push(coordinate);
-                        }
-                        // Depth 4 = MultiPolygon
-                        (4, None) => {
-                            self.wip_coordinates =
-                                Some(Coordinates::ThreeDimensional(vec![vec![vec![coordinate]]]));
-                        }
-                        (4, Some(Coordinates::ThreeDimensional(polygons))) => {
-                            polygons
-                                .last_mut()
-                                .expect("polygon should exist")
-                                .last_mut()
-                                .expect("ring should exist")
-                                .push(coordinate);
-                        }
-                        (d, _) => return Err(DeError::custom(format!("unexpected depth {d}"))),
-                    }
-                } else if current_depth == 1 && self.wip_coordinates.is_none() {
-                    // Empty top-level array: default to OneDimensional
-                    // TryFrom<RawGeometry> will handle type-specific empty conversions
-                    self.wip_coordinates = Some(Coordinates::OneDimensional(vec![]));
-                }
-
-                self.depth -= 1;
-                Ok(())
+                deserializer.deserialize_any(CoordsElementVisitor)
             }
         }
 
-        let mut visitor = CoordinateVisitor::default();
-        deserializer.deserialize_seq(&mut visitor)?;
-        visitor
-            .wip_coordinates
-            .ok_or_else(|| DeError::custom("empty coordinates"))
+        match CoordsElement::deserialize(deserializer)? {
+            CoordsElement::Float(_) => todo!("handle invalid"),
+            CoordsElement::Coords(coords) => Ok(coords),
+        }
     }
 }
 
