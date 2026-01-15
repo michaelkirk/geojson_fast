@@ -44,6 +44,14 @@ impl TryFrom<RawGeometry> for Geometry {
                 coordinates: Some(Coordinates::TwoDimensional(coordinates)),
                 geometries: None,
             } => Geometry::Polygon(Polygon { coordinates }),
+            // Empty coordinates [] deserialize as OneDimensional([])
+            RawGeometry {
+                r#type: GeometryType::Polygon,
+                coordinates: Some(Coordinates::OneDimensional(coords)),
+                geometries: None,
+            } if coords.is_empty() => Geometry::Polygon(Polygon {
+                coordinates: vec![],
+            }),
             RawGeometry {
                 r#type: GeometryType::MultiPoint,
                 coordinates: Some(Coordinates::OneDimensional(coordinates)),
@@ -54,11 +62,27 @@ impl TryFrom<RawGeometry> for Geometry {
                 coordinates: Some(Coordinates::TwoDimensional(coordinates)),
                 geometries: None,
             } => Geometry::MultiLineString(MultiLineString { coordinates }),
+            // Empty coordinates [] deserialize as OneDimensional([])
+            RawGeometry {
+                r#type: GeometryType::MultiLineString,
+                coordinates: Some(Coordinates::OneDimensional(coords)),
+                geometries: None,
+            } if coords.is_empty() => Geometry::MultiLineString(MultiLineString {
+                coordinates: vec![],
+            }),
             RawGeometry {
                 r#type: GeometryType::MultiPolygon,
                 coordinates: Some(Coordinates::ThreeDimensional(coordinates)),
                 geometries: None,
             } => Geometry::MultiPolygon(MultiPolygon { coordinates }),
+            // Empty coordinates [] deserialize as OneDimensional([])
+            RawGeometry {
+                r#type: GeometryType::MultiPolygon,
+                coordinates: Some(Coordinates::OneDimensional(coords)),
+                geometries: None,
+            } if coords.is_empty() => Geometry::MultiPolygon(MultiPolygon {
+                coordinates: vec![],
+            }),
             RawGeometry {
                 r#type: GeometryType::GeometryCollection,
                 coordinates: None,
@@ -219,6 +243,10 @@ impl<'de> Deserialize<'de> for Coordinates {
                         }
                         (d, _) => return Err(DeError::custom(format!("unexpected depth {d}"))),
                     }
+                } else if current_depth == 1 && self.wip_coordinates.is_none() {
+                    // Empty top-level array: default to OneDimensional
+                    // TryFrom<RawGeometry> will handle type-specific empty conversions
+                    self.wip_coordinates = Some(Coordinates::OneDimensional(vec![]));
                 }
 
                 self.depth -= 1;
@@ -959,5 +987,129 @@ mod tests {
             panic!("Expected Point geometry");
         };
         assert_eq!(*pt_2d.coordinates(), [0.0, 1.0]);
+    }
+
+    mod empty_geometries {
+        use super::*;
+
+        #[test]
+        fn test_parse_empty_line_string() {
+            let json = r#"{"type": "LineString", "coordinates": []}"#;
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let Geometry::LineString(line_string) = geometry else {
+                panic!("Expected LineString, got {:?}", geometry);
+            };
+            assert!(line_string.coordinates().is_empty());
+        }
+
+        #[test]
+        fn test_parse_empty_polygon() {
+            let json = r#"{"type": "Polygon", "coordinates": []}"#;
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let Geometry::Polygon(polygon) = geometry else {
+                panic!("Expected Polygon, got {:?}", geometry);
+            };
+            assert!(polygon.coordinates().is_empty());
+        }
+
+        #[test]
+        fn test_parse_empty_multi_point() {
+            let json = r#"{"type": "MultiPoint", "coordinates": []}"#;
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let Geometry::MultiPoint(multi_point) = geometry else {
+                panic!("Expected MultiPoint, got {:?}", geometry);
+            };
+            assert!(multi_point.coordinates().is_empty());
+        }
+
+        #[test]
+        fn test_parse_empty_multi_line_string() {
+            let json = r#"{"type": "MultiLineString", "coordinates": []}"#;
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let Geometry::MultiLineString(multi_line_string) = geometry else {
+                panic!("Expected MultiLineString, got {:?}", geometry);
+            };
+            assert!(multi_line_string.coordinates().is_empty());
+        }
+
+        #[test]
+        fn test_parse_empty_multi_polygon() {
+            let json = r#"{"type": "MultiPolygon", "coordinates": []}"#;
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let Geometry::MultiPolygon(multi_polygon) = geometry else {
+                panic!("Expected MultiPolygon, got {:?}", geometry);
+            };
+            assert!(multi_polygon.coordinates().is_empty());
+        }
+
+        #[test]
+        fn test_parse_empty_geometry_collection() {
+            let json = r#"{"type": "GeometryCollection", "geometries": []}"#;
+            let geometry: Geometry = serde_json::from_str(json).expect("Failed to parse Geometry");
+            let Geometry::GeometryCollection(geom_collection) = geometry else {
+                panic!("Expected GeometryCollection, got {:?}", geometry);
+            };
+            assert!(geom_collection.geometries().is_empty());
+        }
+
+        #[test]
+        fn test_serialize_empty_line_string() {
+            let expected = serde_json::json!({"type": "LineString", "coordinates": []});
+            let line_string = LineString::new(vec![]);
+            assert_eq!(serde_json::to_value(&line_string).unwrap(), expected);
+
+            let geometry = Geometry::LineString(line_string);
+            assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
+        }
+
+        #[test]
+        fn test_serialize_empty_polygon() {
+            let expected = serde_json::json!({"type": "Polygon", "coordinates": []});
+            let polygon = Polygon::new(vec![]);
+            assert_eq!(serde_json::to_value(&polygon).unwrap(), expected);
+
+            let geometry = Geometry::Polygon(polygon);
+            assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
+        }
+
+        #[test]
+        fn test_serialize_empty_multi_point() {
+            let expected = serde_json::json!({"type": "MultiPoint", "coordinates": []});
+            let multi_point = MultiPoint::new(vec![]);
+            assert_eq!(serde_json::to_value(&multi_point).unwrap(), expected);
+
+            let geometry = Geometry::MultiPoint(multi_point);
+            assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
+        }
+
+        #[test]
+        fn test_serialize_empty_multi_line_string() {
+            let expected = serde_json::json!({"type": "MultiLineString", "coordinates": []});
+            let multi_line_string = MultiLineString::new(vec![]);
+            assert_eq!(serde_json::to_value(&multi_line_string).unwrap(), expected);
+
+            let geometry = Geometry::MultiLineString(multi_line_string);
+            assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
+        }
+
+        #[test]
+        fn test_serialize_empty_multi_polygon() {
+            let expected = serde_json::json!({"type": "MultiPolygon", "coordinates": []});
+            let multi_polygon = MultiPolygon::new(vec![]);
+            assert_eq!(serde_json::to_value(&multi_polygon).unwrap(), expected);
+
+            let geometry = Geometry::MultiPolygon(multi_polygon);
+            assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
+        }
+
+        #[test]
+        fn test_serialize_empty_geometry_collection() {
+            let expected = serde_json::json!({"type": "GeometryCollection", "geometries": []});
+            let geom_collection = GeometryCollection::new(vec![]);
+            assert_eq!(serde_json::to_value(&geom_collection).unwrap(), expected);
+
+            let geometry = Geometry::GeometryCollection(geom_collection);
+            assert_eq!(serde_json::to_value(&geometry).unwrap(), expected);
+        }
     }
 }
