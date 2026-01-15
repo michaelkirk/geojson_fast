@@ -1,5 +1,5 @@
 use crate::Error;
-use serde::de::{Error as DeError, SeqAccess, Visitor};
+use serde::de::{DeserializeSeed, Error as DeError, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt::Formatter;
 use std::ops::Index;
@@ -114,236 +114,151 @@ pub(crate) enum Coordinates {
     ThreeDimensional(Vec<Vec<Vec<Coordinate>>>),
 }
 
-/// Intermediate recursive representation for parsing nested coordinate arrays.
-/// This separates parsing from dimensionality detection, making the code simpler.
-#[derive(Debug, Clone)]
-enum ParsedCoords {
-    /// A single coordinate: [x, y] or [x, y, z]
-    Coord(Coordinate),
-    /// A nested array of coordinates or further nested arrays
-    Nested(Vec<ParsedCoords>),
-}
-
-impl<'de> Deserialize<'de> for ParsedCoords {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct ParsedCoordsVisitor;
-
-        impl<'de> Visitor<'de> for ParsedCoordsVisitor {
-            type Value = ParsedCoords;
-
-            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
-                formatter.write_str("a coordinate or nested coordinate array")
-            }
-
-            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-            where
-                A: SeqAccess<'de>,
-            {
-                // Peek at first element to determine if this is a coordinate (floats) or nested array
-                let Some(first) = seq.next_element::<CoordElement>()? else {
-                    // Empty array - treat as empty nested array
-                    return Ok(ParsedCoords::Nested(vec![]));
-                };
-
-                match first {
-                    CoordElement::Float(x) => {
-                        // This is a coordinate array [x, y, ...]
-                        let mut coords = TinyVec::<f64, 2>::new();
-                        coords.push(x);
-                        while let Some(CoordElement::Float(v)) = seq.next_element()? {
-                            coords.push(v);
-                        }
-                        Ok(ParsedCoords::Coord(Coordinate::from(coords)))
-                    }
-                    CoordElement::Nested(first_nested) => {
-                        // This is a nested array [[...], [...], ...]
-                        let mut children = vec![first_nested];
-                        while let Some(child) = seq.next_element()? {
-                            children.push(child);
-                        }
-                        Ok(ParsedCoords::Nested(children))
-                    }
-                }
-            }
-        }
-
-        deserializer.deserialize_seq(ParsedCoordsVisitor)
-    }
-}
-
-/// Helper enum to peek at the first element and determine array type
-#[derive(Debug)]
-enum CoordElement {
-    Float(f64),
-    Nested(ParsedCoords),
-}
-
-impl<'de> Deserialize<'de> for CoordElement {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct CoordElementVisitor;
-
-        impl<'de> Visitor<'de> for CoordElementVisitor {
-            type Value = CoordElement;
-
-            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
-                formatter.write_str("a number or array")
-            }
-
-            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E> {
-                Ok(CoordElement::Float(v as f64))
-            }
-
-            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E> {
-                Ok(CoordElement::Float(v as f64))
-            }
-
-            fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
-                Ok(CoordElement::Float(v))
-            }
-
-            fn visit_seq<A>(self, seq: A) -> Result<Self::Value, A::Error>
-            where
-                A: SeqAccess<'de>,
-            {
-                // Delegate to ParsedCoords deserializer
-                ParsedCoordsVisitor.visit_seq(seq).map(CoordElement::Nested)
-            }
-        }
-
-        // Re-use the visitor from ParsedCoords
-        struct ParsedCoordsVisitor;
-
-        impl<'de> Visitor<'de> for ParsedCoordsVisitor {
-            type Value = ParsedCoords;
-
-            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
-                formatter.write_str("a coordinate or nested coordinate array")
-            }
-
-            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-            where
-                A: SeqAccess<'de>,
-            {
-                let Some(first) = seq.next_element::<CoordElement>()? else {
-                    return Ok(ParsedCoords::Nested(vec![]));
-                };
-
-                match first {
-                    CoordElement::Float(x) => {
-                        let mut coords = TinyVec::<f64, 2>::new();
-                        coords.push(x);
-                        while let Some(CoordElement::Float(v)) = seq.next_element()? {
-                            coords.push(v);
-                        }
-                        Ok(ParsedCoords::Coord(Coordinate::from(coords)))
-                    }
-                    CoordElement::Nested(first_nested) => {
-                        let mut children = vec![first_nested];
-                        while let Some(child) = seq.next_element()? {
-                            children.push(child);
-                        }
-                        Ok(ParsedCoords::Nested(children))
-                    }
-                }
-            }
-        }
-
-        deserializer.deserialize_any(CoordElementVisitor)
-    }
-}
-
-impl TryFrom<ParsedCoords> for Coordinates {
-    type Error = Error;
-
-    fn try_from(parsed: ParsedCoords) -> Result<Self, Self::Error> {
-        match parsed {
-            // [x, y] -> ZeroDimensional (Point)
-            ParsedCoords::Coord(c) => Ok(Coordinates::ZeroDimensional(c)),
-
-            ParsedCoords::Nested(arr) => {
-                if arr.is_empty() {
-                    // Empty array [] -> default to OneDimensional
-                    // TryFrom<RawGeometry> handles type-specific empty conversions
-                    return Ok(Coordinates::OneDimensional(vec![]));
-                }
-
-                // Check first element to determine structure
-                match &arr[0] {
-                    // [[x,y], [x,y], ...] -> OneDimensional (LineString)
-                    ParsedCoords::Coord(_) => {
-                        let coords: Result<Vec<_>, _> = arr
-                            .into_iter()
-                            .map(|p| match p {
-                                ParsedCoords::Coord(c) => Ok(c),
-                                ParsedCoords::Nested(_) => Err(Error::InvalidGeometry),
-                            })
-                            .collect();
-                        Ok(Coordinates::OneDimensional(coords?))
-                    }
-
-                    // [[[x,y], ...], ...] or [[[[x,y], ...], ...], ...]
-                    ParsedCoords::Nested(inner) => {
-                        if inner.is_empty() || matches!(inner[0], ParsedCoords::Coord(_)) {
-                            // [[[x,y], ...], ...] -> TwoDimensional (Polygon)
-                            let rings: Result<Vec<Vec<_>>, _> = arr
-                                .into_iter()
-                                .map(|ring| match ring {
-                                    ParsedCoords::Nested(coords) => coords
-                                        .into_iter()
-                                        .map(|p| match p {
-                                            ParsedCoords::Coord(c) => Ok(c),
-                                            ParsedCoords::Nested(_) => Err(Error::InvalidGeometry),
-                                        })
-                                        .collect(),
-                                    ParsedCoords::Coord(_) => Err(Error::InvalidGeometry),
-                                })
-                                .collect();
-                            Ok(Coordinates::TwoDimensional(rings?))
-                        } else {
-                            // [[[[x,y], ...], ...], ...] -> ThreeDimensional (MultiPolygon)
-                            let polygons: Result<Vec<Vec<Vec<_>>>, _> = arr
-                                .into_iter()
-                                .map(|polygon| match polygon {
-                                    ParsedCoords::Nested(rings) => rings
-                                        .into_iter()
-                                        .map(|ring| match ring {
-                                            ParsedCoords::Nested(coords) => coords
-                                                .into_iter()
-                                                .map(|p| match p {
-                                                    ParsedCoords::Coord(c) => Ok(c),
-                                                    ParsedCoords::Nested(_) => {
-                                                        Err(Error::InvalidGeometry)
-                                                    }
-                                                })
-                                                .collect(),
-                                            ParsedCoords::Coord(_) => Err(Error::InvalidGeometry),
-                                        })
-                                        .collect(),
-                                    ParsedCoords::Coord(_) => Err(Error::InvalidGeometry),
-                                })
-                                .collect();
-                            Ok(Coordinates::ThreeDimensional(polygons?))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 impl<'de> Deserialize<'de> for Coordinates {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let parsed = ParsedCoords::deserialize(deserializer)?;
-        parsed.try_into().map_err(DeError::custom)
+        struct NestedSeed<'a>(&'a mut CoordinateVisitor);
+
+        impl<'a, 'de> DeserializeSeed<'de> for NestedSeed<'a> {
+            type Value = ();
+
+            fn deserialize<D>(self, deserializer: D) -> Result<(), D::Error>
+            where
+                D: Deserializer<'de>,
+            {
+                deserializer.deserialize_any(self.0)
+            }
+        }
+
+        #[derive(Debug, Default)]
+        struct CoordinateVisitor {
+            depth: u8,
+            next_coordinate: TinyVec<f64, 2>,
+            wip_coordinates: Option<Coordinates>,
+        }
+
+        impl<'a> Visitor<'a> for &mut CoordinateVisitor {
+            type Value = ();
+
+            fn expecting(&self, formatter: &mut Formatter) -> std::fmt::Result {
+                formatter.write_str("a coordinate sequence")
+            }
+
+            fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                self.next_coordinate.push(v as f64);
+                Ok(())
+            }
+
+            fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                self.next_coordinate.push(v as f64);
+                Ok(())
+            }
+
+            fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
+            where
+                E: serde::de::Error,
+            {
+                self.next_coordinate.push(v);
+                Ok(())
+            }
+
+            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+            where
+                A: SeqAccess<'a>,
+            {
+                self.depth += 1;
+                let current_depth = self.depth;
+
+                // Once dimensionality is known, push containers for new rings/polygons
+                match (current_depth, &mut self.wip_coordinates) {
+                    // Depth 2 in TwoDimensional = starting a new ring
+                    (2, Some(Coordinates::TwoDimensional(rings))) => {
+                        rings.push(vec![]);
+                    }
+                    // Depth 2 in ThreeDimensional = starting a new polygon
+                    (2, Some(Coordinates::ThreeDimensional(polygons))) => {
+                        polygons.push(vec![]);
+                    }
+                    // Depth 3 in ThreeDimensional = starting a new ring in current polygon
+                    (3, Some(Coordinates::ThreeDimensional(polygons))) => {
+                        polygons
+                            .last_mut()
+                            .expect("polygon should exist")
+                            .push(vec![]);
+                    }
+                    _ => {}
+                }
+
+                // Process all child elements
+                while seq.next_element_seed(NestedSeed(self))?.is_some() {}
+
+                // If we collected floats, store the coordinate
+                if !self.next_coordinate.is_empty() {
+                    let coordinate = Coordinate::from(std::mem::take(&mut self.next_coordinate));
+
+                    match (current_depth, &mut self.wip_coordinates) {
+                        // Depth 1 = Point
+                        (1, None) => {
+                            self.wip_coordinates = Some(Coordinates::ZeroDimensional(coordinate));
+                        }
+                        // Depth 2 = LineString/MultiPoint
+                        (2, None) => {
+                            self.wip_coordinates =
+                                Some(Coordinates::OneDimensional(vec![coordinate]));
+                        }
+                        (2, Some(Coordinates::OneDimensional(coords))) => {
+                            coords.push(coordinate);
+                        }
+                        // Depth 3 = Polygon/MultiLineString
+                        (3, None) => {
+                            self.wip_coordinates =
+                                Some(Coordinates::TwoDimensional(vec![vec![coordinate]]));
+                        }
+                        (3, Some(Coordinates::TwoDimensional(rings))) => {
+                            rings
+                                .last_mut()
+                                .expect("ring should exist")
+                                .push(coordinate);
+                        }
+                        // Depth 4 = MultiPolygon
+                        (4, None) => {
+                            self.wip_coordinates =
+                                Some(Coordinates::ThreeDimensional(vec![vec![vec![coordinate]]]));
+                        }
+                        (4, Some(Coordinates::ThreeDimensional(polygons))) => {
+                            polygons
+                                .last_mut()
+                                .expect("polygon should exist")
+                                .last_mut()
+                                .expect("ring should exist")
+                                .push(coordinate);
+                        }
+                        (d, _) => return Err(DeError::custom(format!("unexpected depth {d}"))),
+                    }
+                } else if current_depth == 1 && self.wip_coordinates.is_none() {
+                    // Empty top-level array: default to OneDimensional
+                    // TryFrom<RawGeometry> will handle type-specific empty conversions
+                    self.wip_coordinates = Some(Coordinates::OneDimensional(vec![]));
+                }
+
+                self.depth -= 1;
+                Ok(())
+            }
+        }
+
+        let mut visitor = CoordinateVisitor::default();
+        deserializer.deserialize_seq(&mut visitor)?;
+        visitor
+            .wip_coordinates
+            .ok_or_else(|| DeError::custom("empty coordinates"))
     }
 }
 
